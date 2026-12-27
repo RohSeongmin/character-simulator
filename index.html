@@ -130,7 +130,7 @@ const SLOT=['아침','낮','밤'],COL=['#d9264a','#2f6fdb','#1f9a74','#e08a00','
 const CK={role:'신분·역할',trait:'성격',want:'원하는 것',fear:'두려워하거나 피하는 것',never:'절대 안 하는 것',rel:'관계',secret:'비밀',voice:'말투',skill:'능력과 한계',routine:'일과',past:'과거',etc:'그 밖의 설정'};
 const WK={place:'장소',rule:'규칙',society:'사회',daily:'평범한 하루',start:'시작 상황',etc:'그 밖의 설정'};
 let M=null,B=null,sample=null,store=null,tab='stage',sel=null,busy=null,teaching=null,fresh=new Set(),answers={},wantStop=false;
-const snaps={};
+const snaps={};let shown=null,aiP=Promise.resolve(null),dt=0;
 
 /* ---------- 그림 ---------- */
 const face=(c)=>{const j=M?M.chars.findIndex(x=>x.id===c.id):-1,i=j<0?+c.id.slice(1)||0:j,col=COL[i%COL.length],h=i%4,skin=['#ffdcc2','#f3c6a3','#ffe4d1','#dba37c'][(i>>1)%4];
@@ -253,6 +253,10 @@ ${text.slice(0,30000)}
 # 출력: 아래 모양의 JSON 하나만
 {"facts":[{"op":"add|edit|delete","id":"edit·delete할 때 기존 id","k":"종류","t":"설정 한 문장","name":null,"known":true}],"reply":"이해한 내용 한두 문장","q":"다음 질문 하나","ready":false,"predict":${W?'null':'"ready일 때만: ~한 상황이면 ~할 것이다. 왜냐하면 ~"'},"clash":${inSim?'{"event":"e숫자","text":"충돌 설명"} 또는 null':'null'}}`}
 
+/* ---------- AI 연결 ---------- */
+async function ai(){if(sample)return true;note('AI에 연결하는 중이에요. 적은 내용은 그대로 있어요.');await aiP;note(sample?'':'이 화면에서는 AI를 쓸 수 없어요. 적은 내용은 지우지 않았어요. claude.ai에서 로그인한 상태로 이 페이지를 열어주세요.');return !!sample}
+/* 쓰던 글은 대상마다 따로 두고 저장한다. 보내기에 성공해야만 지운다 */
+function fill(t){const o=cur();o.draft=(o.draft?o.draft+'\n':'')+t;shown=null;saveM();draw();$('sayt').focus()}
 /* ---------- AI 오류 ---------- */
 const why=e=>({not_granted:'Claude 사용을 허용해야 시뮬레이션할 수 있어요. 새로고침한 뒤 허용해 주세요.',rate_limited:e.reason==='usage_limit'?'Claude 사용 한도에 도달했어요. 한도가 풀리면 이어서 할 수 있습니다.':'요청이 몰렸어요. 잠시 뒤 다시 눌러주세요.',session_expired:'다시 로그인해 주세요.',refused:'AI가 이 내용은 진행할 수 없다고 했어요. 상황을 조금 바꿔보세요.',invalid_json:'AI 답을 읽지 못했어요. 다시 시도해 주세요.',sampling_disabled:'이 계정에서는 Claude를 쓸 수 없어요.'}[e?.code]||'AI 연결이 끊겼어요. 다시 시도해 주세요.');
 function note(t){$('msg').hidden=!t;$('msg').firstElementChild.textContent=t||''}
@@ -293,7 +297,7 @@ async function step(mode){ // true면 끝까지 진행됨
   return true
  }catch(e){if(e?.code!=='cancelled')note(why(e));return false}
  finally{busy=null;saveB();saveM()}}
-async function run(){if(busy||!B.run)return;if(!sample)return note('AI에 연결되지 않았어요. claude.ai에서 로그인한 상태로 열어주세요.');wantStop=false;note('');
+async function run(){if(busy||!B.run)return;if(!await ai()||busy)return;wantStop=false;note('');
  while(B.run&&!wantStop){const r=B.run;if(r.mode==='slot'&&!B.st.mid)snap('시간대 시작');
   const ok=await step(r.mode);if(!ok)break;
   if(r.mode==='chain'||--r.left<=0)B.run=null}
@@ -309,14 +313,14 @@ function answer(){const w=[];B.asks.forEach((a,i)=>{const v=(answers[i]||'').tri
 
 /* ---------- 학습 ---------- */
 const cur=()=>tab==='world'?M.world:char(sel);
-async function teach(text){const o=cur();if(!o||teaching||!text.trim())return;if(!sample)return note('AI에 연결되지 않았어요. claude.ai에서 로그인한 상태로 열어주세요.');
- note('');const p=teachPrompt(o,text);o.chat.push({r:'me',t:text});teaching=o;saveM();drawTeach();
+async function teach(text,typed){const o=cur();if(!o||teaching||!text.trim()||!await ai()||teaching)return;
+ note('');if(typed){o.draft='';if(shown===o.id)$('sayt').value=''}const p=teachPrompt(o,text);o.chat.push({r:'me',t:text});teaching=o;saveM();drawTeach();
  try{const r=await sample.json(p,{cache:false}),K=o===M.world?WK:CK;
   arr(r.facts).forEach(f=>{const i=o.facts.findIndex(x=>x.id===f?.id);if(f?.op==='delete'){if(i>=0)o.facts.splice(i,1);return}if(!f?.t)return;
    const v={k:K[f.k]?f.k:'etc',t:String(f.t),name:f.k==='place'?String(f.name||f.t).slice(0,20):null,known:f.known!==false};if(f.op==='edit'&&i>=0){moved(o.facts[i],v);Object.assign(o.facts[i],v)}else o.facts.push({id:nid(o===M.world?'w':'f'),...v})});
   o.ok=!!r.ready;if(ready(o))o.once=true;if(r.predict)o.predict=String(r.predict);
   o.chat.push({r:'ai',t:String(r.reply||'저장했어요.'),q:String(r.q||''),clash:r.clash&&ev(r.clash.event)?{event:r.clash.event,b:B.id,text:String(r.clash.text||'')}:null});
- }catch(e){o.chat.pop();if(!$('sayt').value)$('sayt').value=text;note(why(e))}
+ }catch(e){o.chat.pop();if(typed){o.draft=text+(o.draft?'\n'+o.draft:'');shown=null}note(why(e)+(typed?' 적은 내용은 입력칸에 되돌려 두었어요.':''))}
  teaching=null;saveM();draw()}
 function moved(a,b){if(a.k==='place'&&b.name&&a.name!==b.name)B.st.cast.forEach(p=>{if(p.place===a.name)p.place=b.name})}
 
@@ -350,7 +354,7 @@ function drawStage(){if(tab!=='stage')return;const st=B.st,ps=places(),wl=lacks(
 function drawAsks(){$('asks').innerHTML=B.asks.length?`<form class="ask" id="askf"><h3>진행하려면 설정이 필요해요</h3>${B.asks.map((a,i)=>`<div class="q"><label for="a${i}">${esc(a.q)}</label>${a.yn?`<div class="row"><button type="button" data-a="yn" data-v="${i}" data-t="있음" aria-pressed="${answers[i]==='있음'}">있음</button><button type="button" data-a="yn" data-v="${i}" data-t="없음" aria-pressed="${answers[i]==='없음'}">없음</button></div>`:''}<input id="a${i}" data-ans="${i}" value="${esc(answers[i]||'')}" placeholder="${a.yn?'또는 직접 설명':'직접 설명'}" autocomplete="off"></div>`).join('')}<button class="go">답하고 계속</button></form>`:''}
 function drawTeach(){const W=tab==='world';if(!W&&!char(sel))sel=M.chars[0]?.id||null;const o=cur();
  $('who').hidden=W;$('who').innerHTML=M.chars.map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+'<button data-a="newc" style="padding-left:14px">새 인물</button>';
- $('talk').hidden=$('know').hidden=!o;if(!o)return;
+ $('talk').hidden=$('know').hidden=!o;if(!o)return;if(shown!==o.id){$('sayt').value=o.draft||'';shown=o.id}
  $('sayl').textContent=W?'세계관 알려주기':`${o.name}에 대해 알려주기`;$('send').disabled=$('skip').disabled=!!teaching;
  $('log').innerHTML=o.chat.map((m,i)=>`<p class="${m.r}">${esc(m.t)}</p>${m.q?`<p class="ai q">${esc(m.q)}</p>`:''}${m.clash&&!m.clash.done?`<div class="ask" style="margin:0"><p>${esc(m.clash.text)}</p><div class="row"><button data-a="clash" data-v="${i}" data-t="keep">그대로 두기</button><button data-a="clash" data-v="${i}" data-t="ex">예외로 설명하기</button><button data-a="clash" data-v="${i}" data-t="re">그 지점부터 다시</button></div></div>`:''}`).join('')+(teaching===o?'<div class="wait">정리하는 중</div>':'');$('log').scrollTop=1e9;
  const K=W?WK:CK,l=lacks(o),r=ready(o);
@@ -378,27 +382,27 @@ const A={
  tab(v){tab=v;draw()},hidemsg(){note('')},close(){$('dlg').close();$('dcmp').close()},
  ex(){example();saveM();saveB();draw()},own(){blank();tab='world';saveM();saveB();draw();$('sayt').focus()},
  fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 새 작품으로 바뀌고 다시 열 수 없어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
- wipe(){stop();A.close();const go=()=>{if(busy||teaching)return setTimeout(go,80);M=B=null;tab='stage';sel=null;hello();draw()};go()},
+ wipe(){stop();A.close();const go=()=>{if(busy||teaching)return setTimeout(go,80);M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
  play(v){if(busy)return;B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
  yn(v,t){answers[v]=t;$('a'+v).value=t;drawAsks()},
  pin(v){const e=ev(v);e.pin=!e.pin;saveB();drawStage()},
  why(v){const c=[];let e=ev(v);while(e&&!c.includes(e)){c.unshift(e);e=ev(e.cause)}dlg(`<div class="g"><h2>왜 이렇게 됐나</h2><div class="chain">${c.map(x=>`<div><b>${nameOf(x)}</b> <span class="soft">${at(x.day,x.slot)}</span><p>${esc(x.do)}</p>${x.why?`<p class="soft">이유: ${esc(x.why)}</p>`:''}</div>`).join('')}</div><div class="row">${shut}</div></div>`)},
- fix(v){const e=ev(v);tab='char';sel=e.who;draw();$('sayt').value=`"${e.do}" 이 인물은 이렇게 행동하지 않아. 왜냐하면 `;$('sayt').focus()},
+ fix(v){const e=ev(v);tab='char';sel=e.who;fill(`"${e.do}" 이 인물은 이렇게 행동하지 않아. 왜냐하면 `)},
  back(){dlg(`<div class="g"><h2>어디로 돌아갈까요?</h2><p class="soft">지금 흐름은 남고, 고른 지점에서 새 분기가 시작됩니다. 고정한 사건은 새 분기에서도 일어납니다.</p>${B.snaps.slice().reverse().map(s=>`<button data-a="rew" data-v="${s.id}">${esc(s.at)}, ${esc(s.label)}${B.events[s.n]?`<br><span class="soft">다음: ${esc(B.events[s.n].do.slice(0,60))}</span>`:''}</button>`).join('')}${shut}</div>`)},
  rew(v){A.close();rewind(v)},cmp(){const o=M.branches.filter(b=>b.id!==B.id);saveB();cmp(o[o.length-1].id,B.id)},
- pick(v){sel=v;$('sayt').value='';draw()},more(v){A.close();tab='char';sel=v;draw();$('sayt').focus()},
+ pick(v){sel=v;draw()},more(v){A.close();tab='char';sel=v;draw();$('sayt').focus()},
  newc(){dlg(`<form id="newf"><h2>새 인물</h2><label>이름<input id="newn" required maxlength="20" autocomplete="off"></label><div class="row"><button class="go">가르치기 시작</button>${shut}</div></form>`)},
  skip(){teach('모르겠어요. 이건 비워두고 다른 걸 물어봐 주세요.')},
  add(){const o=cur();dlg(`<form id="addf" data-v="${o.id}"><h2>${esc(o.name)} 무대에 올리기</h2><label>어디에 나타나나요<select id="addp">${opt(places().map(p=>[p,p]))}</select></label><label>지금 목표 (선택)<input id="addg" autocomplete="off"></label><label class="ck"><input type="checkbox" id="addr">등장하자마자 주변 반응 보기</label><div class="row"><button class="go">올리기</button>${shut}</div></form>`)},
  edit(v){const o=cur(),f=o.facts.find(x=>x.id===v);dlg(`<form id="editf" data-v="${v}"><h2>설정 고치기</h2>${f.k==='place'?`<label>장소 이름<input id="edn" required value="${esc(f.name)}"></label>`:''}<label>내용<textarea id="edt" required>${esc(f.t)}</textarea></label><label class="ck"><input type="checkbox" id="edk" ${f.known===false?'':'checked'}>${tab==='world'?'모든 인물이 아는 공개 정보':'본인이 아는 사실'}</label><div class="row"><button class="go">저장</button><button type="button" data-a="delf" data-v="${v}">삭제</button>${shut}</div></form>`)},
  delf(v){const o=cur();o.facts=o.facts.filter(f=>f.id!==v);A.close();saveM();draw()},
- async clash(v,t){const o=cur(),c=o.chat[v].clash;c.done=true;saveM();if(t==='ex'){draw();const e=ev(c.event);$('sayt').value=`"${e?.do||'그 행동'}"은 예외였어. 그때는 `;$('sayt').focus()}else if(t==='re'){if(B.id!==c.b){try{B=await load(c.b)||B;M.cur=B.id}catch(e){}}const i=B.events.findIndex(e=>e.id===c.event),s=B.snaps.filter(s=>s.n<=i).pop();s?rewind(s.id):note('그 행동 이전의 저장 지점이 없어요.')}else draw()}};
+ async clash(v,t){const o=cur(),c=o.chat[v].clash;c.done=true;saveM();if(t==='ex'){const e=ev(c.event);fill(`"${e?.do||'그 행동'}"은 예외였어. 그때는 `)}else if(t==='re'){if(B.id!==c.b){try{B=await load(c.b)||B;M.cur=B.id}catch(e){}}const i=B.events.findIndex(e=>e.id===c.event),s=B.snaps.filter(s=>s.n<=i).pop();s?rewind(s.id):note('그 행동 이전의 저장 지점이 없어요.')}else draw()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
-document.addEventListener('input',e=>{const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
+document.addEventListener('input',e=>{if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='branch'){saveB();try{const b=await load(t.value);if(!b)throw 0;B=b;M.cur=b.id;answers={};saveM()}catch(x){note('분기를 불러오지 못했어요.')}draw()}
  if(t.id==='varp')varWho();if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
- if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching){$('sayt').value='';teach(t)}}
+ if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching)teach(t,true)}
  if(f.id==='askf'){document.activeElement?.blur();answer()}
  if(f.id==='act'){const id=f.dataset.v,p=on(id),to=$('actto')?.value,t=$('actt').value.trim();if(!t)return;A.close();if(to)p.place=on(to).place;inject({who:id,place:p.place,do:(to?nm(to)+'에게: ':'')+t,to:to?[to]:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p.place).map(c=>c.id)})}
  if(f.id==='varf'){const t=$('vart').value.trim(),p=$('varp').value,s=[...f.querySelectorAll('#varw input:checked')].map(x=>x.value);if(!t)return;A.close();inject({who:null,place:p,do:t,to:[],seen:s})}
@@ -410,15 +414,17 @@ $('sayt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaK
 /* ---------- 시작 ---------- */
 function hello(){$('hello').innerHTML=`<div class="cast">${['c3','c0','c1','c2'].map(id=>face({id})).join('')}</div><h2>인물을 풀어놓고 지켜보세요</h2><p>세계와 인물을 말로 가르치면, 인물들이 아는 만큼만 알고 스스로 움직입니다.</p><div class="row" style="justify-content:center"><button class="go" data-a="ex">예시 작품으로 시작</button><button data-a="own">내 작품 만들기</button></div>`}
 async function boot(){let db=null,uid=null;
- const C=window.claude;C?.use?.('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
+ const C=window.claude;
+ if(!C?.use){$('hello').innerHTML='<h2>여기서는 AI가 움직이지 않아요</h2><p>이 화면은 컴퓨터에 있는 파일이에요. 글을 쓰기 전에 아래 페이지로 옮겨주세요.</p><p><a href="https://claude.ai/artifact/KtfVWxRjtRWScatNG1y6kg" target="_blank" rel="noopener" style="color:inherit;font-weight:700">claude.ai에서 시뮬레이터 열기</a></p>';return}
+ aiP=C.use('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
  try{if(C?.use){db=await C.use('db');const u=db&&await C.use('user');uid=u&&await u.id()}}catch(e){}
  if(db&&uid){const p='data/users/'+uid+'/';store={get:async k=>{const s=await db.doc(p+k).get();if(!s.exists&&s.metadata?.fromCache)throw new Error('cache');return s.exists?s.data().json:null},set:(k,v)=>db.doc(p+k).set({json:v})}}
  else store={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
  try{const t=await later(store.get('main'),10000);if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
   else hello()}catch(e){store=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>저장된 작품을 덮어쓰지 않도록 멈췄습니다. 새로고침해 주세요.</p>';return}
  const d=await new Promise(r=>{const h=window.claude?.hot;if(h?.ready){h.ready(r);setTimeout(()=>r({}),1500)}else r({})});
- if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{};$('sayt').value=d.say||''}
- window.claude?.hot?.snapshot?.(()=>({tab,sel,answers,say:$('sayt').value}));draw()}
+ if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{}}
+ window.claude?.hot?.snapshot?.(()=>({tab,sel,answers}));draw()}
 boot();
 }
 </script>
