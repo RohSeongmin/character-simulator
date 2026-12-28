@@ -149,8 +149,11 @@ const HAIR={short:['짧은 머리','<path d="M16 27c-2-18 10-22 16-22s18 4 16 22
 const EXTRA={glasses:['안경','<g fill="none" stroke="#221d2b" stroke-width="1.600"><circle cx="26" cy="30" r="4.600"/><circle cx="38" cy="30" r="4.600"/><path d="M30.600 30h2.800"/></g>'],beard:['수염',h=>`<path d="M19 33c1 12 7 16 13 16s12-4 13-16c-3 4-6 3-8 1.500-3-1.500-7-1.500-10 0-2 1.500-5 2.500-8-1.500zM29 37.500q3 2.500 6 0z" fill-rule="evenodd" fill="${h}"/>`],scar:['흉터','<path d="M41 23l3 11M40.500 27l4-1M41.500 31l4-1" stroke="#a8323f" stroke-width="1.300" fill="none"/>'],freckles:['주근깨','<g fill="#b0603a"><circle cx="22" cy="34" r=".8"/><circle cx="24.500" cy="35.500" r=".8"/><circle cx="39.500" cy="35.500" r=".8"/><circle cx="42" cy="34" r=".8"/></g>'],eyepatch:['안대','<path d="M17 22l30 8" stroke="#221d2b" stroke-width="1.500"/><path d="M33 26h9q1 8-4.500 8.500Q32 33 33 26z" fill="#221d2b"/>'],mask:['마스크','<path d="M19 33q13-4 26 0c0 8-6 13-13 13s-13-5-13-13z" fill="#f4f4f7" stroke="#221d2b" stroke-width="1"/>'],hat:['모자','<path d="M12 18q20-7 40 0v4q-20-6-40 0z" fill="#33303f"/><path d="M20 16V4q12-5 24 0v12q-12-3-24 0z" fill="#33303f"/>'],crown:['왕관','<path d="M19 13l-2-12 8 6 7-7 7 7 8-6-2 12q-13-4-26 0z" fill="#f2bd2d" stroke="#8a6310" stroke-width="1"/>'],earring:['귀걸이','<circle cx="17.500" cy="36" r="2" fill="#f2bd2d"/><circle cx="46.500" cy="36" r="2" fill="#f2bd2d"/>'],
  catears:['고양이·여우 귀',h=>`<path d="M16 18L15 1l12 8zM48 18l1-17-12 8z" fill="${h}"/><path d="M18 12l-.5-6 5 4zM46 12l.5-6-5 4z" fill="#f3a6b0"/>`],rabbitears:['토끼 귀',h=>`<path d="M21 12C14-2 19-9 23-7s5 9 5 17zM43 12c7-14 2-21-2-19s-5 9-5 17z" fill="${h}"/>`],horns:['뿔','<path d="M20 13C12 10 12 3 14-1c2 6 6 7 11 9zM44 13c8-3 8-10 6-14-2 6-6 7-11 9z" fill="#e9dfc8" stroke="#6b5c3c" stroke-width="1"/>']};
 const hex=x=>/^#[0-9a-f]{6}$/i.test(x)?x:null;
+/* 옷은 대표색. 작가가 정한 색이 먼저고, AI가 느낌으로 고른 색은 아무 색도 정해지지 않았을 때 한 번만 쓴다 */
+const colOf=(c,i=M.chars.indexOf(c))=>hex(c.icon?.main)||hex(c.icon?.clothes)||COL[Math.max(0,i)%COL.length];
+function setMain(o,n,wore){const k={...o.icon},c=hex(n?.hex),told=n?.told===true;if(wore&&!k.told)delete k.main;if(c&&(told||!k.main&&!k.clothes)){k.main=c;k.told=told}o.icon=k}
 const face=(c)=>{const j=M?M.chars.findIndex(x=>x.id===c.id):-1,i=j<0?+c.id.slice(1)||0:j,k=c.icon||{},ex=(k.extras||[]).filter(x=>Object.hasOwn(EXTRA,x)),
- col=hex(k.clothes)||COL[i%COL.length],skin=hex(k.skin)||['#ffdcc2','#f3c6a3','#ffe4d1','#dba37c'][(i>>1)%4],hc=hex(k.hairColor)||['#5a4636','#4b4560','#7a4a32','#6b6473'][(i+(i>>2))%4],eye=hex(k.eyes)||'#221d2b',
+ col=colOf(c,i),skin=hex(k.skin)||['#ffdcc2','#f3c6a3','#ffe4d1','#dba37c'][(i>>1)%4],hc=hex(k.hairColor)||['#5a4636','#4b4560','#7a4a32','#6b6473'][(i+(i>>2))%4],eye=hex(k.eyes)||'#221d2b',
  st=HAIR[Object.hasOwn(HAIR,k.hair)?k.hair:['short','bun','bob','spiky'][i%4]];
  return `<svg viewBox="0 -9 64 85" aria-hidden="true"><g fill="${hc}">${st[2]||''}</g><path d="M6 76c0-20 10-27 26-27s26 7 26 27z" fill="${col}"/><path d="M24 48l8 14 8-14z" fill="#fff"/><path d="M32 62c10-2 26 0 26 14H32z" fill="#0002"/><path d="M27 40h10v10l-5 5-5-5z" fill="${skin}"/><ellipse cx="32" cy="28" rx="14" ry="16" fill="${skin}"/><g fill="${eye}"><circle cx="26.500" cy="30" r="1.900"/><circle cx="37.500" cy="30" r="1.900"/></g><path d="M29 37q3 2 6 0" stroke="#221d2b" stroke-width="1.500" fill="none"/><g fill="${hc}">${st[1]}</g>${ex.map(x=>{const d=EXTRA[x][1];return typeof d==='function'?d(hc):d}).join('')}</svg>`};
 function setIcon(o,n){if(!n||typeof n!=='object')return;const k={...o.icon};if(Object.hasOwn(HAIR,n.hair))k.hair=n.hair;['hairColor','skin','eyes','clothes'].forEach(x=>{if(hex(n[x]))k[x]=n[x]});if(Array.isArray(n.extras))k.extras=[...new Set(n.extras)].filter(x=>Object.hasOwn(EXTRA,x));o.icon=k}
@@ -271,6 +274,8 @@ ${W?'- 장소는 한 곳마다 따로 k=place로 저장하고 name에 짧은 장
 - icon: 작가가 생김새(머리, 눈, 피부, 옷, 장신구 등)를 말했거나 이미 배운 생김새가 지금 아이콘과 다르면 채우고, 아니면 null. 말하지 않은 항목은 null로 두고 짐작하지 마세요. 색은 #rrggbb. 목록에 없는 모양은 가장 가까운 것을 고르고, 표현할 수 없는 특징은 reply에 짧게 알려주세요. 생김새는 설정(k=look)으로도 저장하세요.
   hair: ${Object.entries(HAIR).map(([a,b])=>`${a}(${b[0]})`).join(', ')}
   extras(있어야 할 것 전체 목록): ${Object.entries(EXTRA).map(([a,b])=>`${a}(${b[0]})`).join(', ')}
+  clothes는 작가가 옷 색을 직접 말했을 때만 채우세요.
+- color: 이 인물의 대표색이며 아이콘의 옷 색이 됩니다. 작가가 대표색, 상징색, 이미지 컬러를 말했으면 그 색과 told:true. 말하지 않았으면 지금까지 배운 전체적인 느낌에 어울리는 색 하나와 told:false. 느낌을 아직 모르면 null. told:false인 색은 설정(facts)으로 저장하지 마세요. 다른 인물과 잘 구별되는 색으로 고르세요. 다른 인물의 색: ${live().filter(c=>c!==o).map(c=>`${c.name} ${colOf(c)}`).join(', ')||'없음'}
   지금 아이콘: ${JSON.stringify(o.icon||{})}`}
 
 # 지금까지 아는 설정
@@ -283,7 +288,7 @@ ${o.chat.slice(-10).map(m=>`${m.r==='ai'?'AI':'작가'}: ${m.t}${m.q?' '+m.q:''}
 ${text.slice(0,30000)}
 
 # 출력: 아래 모양의 JSON 하나만
-{"facts":[{"op":"add|edit|delete","id":"edit·delete할 때 기존 id","k":"종류","t":"설정 한 문장","name":null,"known":true}],"reply":"${W?'이해한 내용 한두 문장':'새로 알게 된 것을 포함해 어떤 느낌의 사람인지 한두 문장'}","q":"다음 질문 하나",${W?'':'"done":["충분히 알게 된 주제 id"],'}"ready":false,${W?'':'"summary":"지금까지 배운 것 전체로 본 이 인물의 느낌 두세 문장. ready와 상관없이 항상","icon":{"hair":null,"hairColor":null,"skin":null,"eyes":null,"clothes":null,"extras":null} 또는 null,'}"clash":${inSim?'{"event":"e숫자","text":"충돌 설명"} 또는 null':'null'}}`}
+{"facts":[{"op":"add|edit|delete","id":"edit·delete할 때 기존 id","k":"종류","t":"설정 한 문장","name":null,"known":true}],"reply":"${W?'이해한 내용 한두 문장':'새로 알게 된 것을 포함해 어떤 느낌의 사람인지 한두 문장'}","q":"다음 질문 하나",${W?'':'"done":["충분히 알게 된 주제 id"],'}"ready":false,${W?'':'"summary":"지금까지 배운 것 전체로 본 이 인물의 느낌 두세 문장. ready와 상관없이 항상","icon":{"hair":null,"hairColor":null,"skin":null,"eyes":null,"clothes":null,"extras":null} 또는 null,"color":{"hex":"#rrggbb","told":false} 또는 null,'}"clash":${inSim?'{"event":"e숫자","text":"충돌 설명"} 또는 null':'null'}}`}
 
 /* ---------- AI 연결 ---------- */
 async function ai(){if(sample)return true;note('AI에 연결하는 중이에요. 적은 내용은 그대로 있어요.');await aiP;note(sample?'':'이 화면에서는 AI를 쓸 수 없어요. 적은 내용은 지우지 않았어요. claude.ai에서 로그인한 상태로 이 페이지를 열어주세요.');return !!sample}
@@ -350,7 +355,7 @@ async function teach(text,typed){const o=cur();if(!o||teaching||!text.trim()||!a
  try{const r=await sample.json(p,{cache:false}),K=o===M.world?WK:CK;
   arr(r.facts).forEach(f=>{const i=o.facts.findIndex(x=>x.id===f?.id);if(f?.op==='delete'){if(i>=0)o.facts.splice(i,1);return}if(!f?.t)return;
    const v={k:K[f.k]?f.k:'etc',t:String(f.t),name:f.k==='place'?String(f.name||f.t).slice(0,20):null,known:f.known!==false};if(f.op==='edit'&&i>=0){moved(o.facts[i],v);Object.assign(o.facts[i],v)}else o.facts.push({id:nid(o===M.world?'w':'f'),...v})});
-  if(K===CK){setIcon(o,r.icon);const s=stepOf(o),d=arr(r.done);o.done=STEP.map(x=>x[0]).filter(x=>doneOf(o).includes(x)||d.includes(x));if(s&&d.includes(s[0])){o.step=null;o.turn=0}else o.turn=(o.turn||0)+1}o.ok=!!r.ready;if(ready(o))o.once=true;if(K===CK&&r.summary){o.sum=String(r.summary);o.predict=''}
+  if(K===CK){setIcon(o,r.icon);setMain(o,r.color,hex(r.icon?.clothes));const s=stepOf(o),d=arr(r.done);o.done=STEP.map(x=>x[0]).filter(x=>doneOf(o).includes(x)||d.includes(x));if(s&&d.includes(s[0])){o.step=null;o.turn=0}else o.turn=(o.turn||0)+1}o.ok=!!r.ready;if(ready(o))o.once=true;if(K===CK&&r.summary){o.sum=String(r.summary);o.predict=''}
   o.chat.push({r:'ai',t:String(r.reply||'저장했어요.'),q:String(r.q||''),clash:r.clash&&ev(r.clash.event)?{event:r.clash.event,b:B.id,text:String(r.clash.text||'')}:null});
  }catch(e){o.chat.pop();if(typed){o.draft=text+(o.draft?'\n'+o.draft:'');shown=null}note(why(e)+(typed?' 적은 내용은 입력칸에 되돌려 두었어요.':''))}
  teaching=null;saveM();draw()}
@@ -394,7 +399,7 @@ function drawTeach(){const W=tab==='world';if(!W&&(!char(sel)||gone(sel)))sel=li
  $('know').innerHTML=`<div class="ready"><h2>${r?(W?'시뮬레이션 가능':on(o.id)?'무대에 있음':'추가 가능'):'학습 중'}</h2>${o.sum?`<p>${esc(o.sum)}</p>`:''}<p ${o.sum?'class="soft"':''}>${r?'계속 가르칠수록 더 정교해져요.':l.length?`아직 몰라요: ${esc(l.join(', '))}`:'조금만 더 알려주면 행동을 예측할 수 있어요.'}</p>
  ${!W&&!on(o.id)?`<div class="row"><button class="go" data-a="add" ${r&&places().length?'':'disabled'}>무대에 올리기</button></div>`:''}
  ${W?'':`<label class="ck"><input type="checkbox" id="safe" ${o.safe?'checked':''}>죽지 않음</label><div class="row"><button data-a="ren">이름 고치기</button><button data-a="del">인물 삭제</button></div>`}</div>
- ${W?'':`<div class="row"><span style="width:96px">${face(o)}</span><p class="soft" style="flex:1">머리, 눈, 옷, 안경 같은 생김새를 말해주면 이 아이콘도 바뀌어요.</p></div>`}<h3>${W?'배운 설정':esc(o.name)+' 설정'}</h3><dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(x.name)}</b> `:''}${esc(x.t)}${x.known===false?`<span class="tag no">${W?'비공개':'본인은 모름'}</span>`:''}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`}
+ ${W?'':`<div class="row"><span style="width:96px">${face(o)}</span><div style="flex:1;display:grid;gap:8px"><label class="ck"><input type="color" id="main" value="${colOf(o)}" style="width:52px;height:44px;min-height:44px;padding:4px">대표색 (옷 색)</label><p class="soft">직접 고르거나 말로 알려주세요. 머리, 눈, 안경 같은 생김새도 말하면 바뀌어요.</p></div></div>`}<h3>${W?'배운 설정':esc(o.name)+' 설정'}</h3><dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(x.name)}</b> `:''}${esc(x.t)}${x.known===false?`<span class="tag no">${W?'비공개':'본인은 모름'}</span>`:''}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`}
 function dlg(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
 const shut='<button type="button" data-a="close">닫기</button>',opt=(a,s)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(t)}</option>`).join('');
 const others=id=>B.st.cast.filter(c=>c.id!==id&&!c.dead).map(c=>[c.id,`${nm(c.id)} (${c.place})`]);
@@ -437,7 +442,7 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
 document.addEventListener('input',e=>{if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='branch'){saveB();try{const b=await load(t.value);if(!b)throw 0;B=b;M.cur=b.id;answers={};saveM()}catch(x){note('분기를 불러오지 못했어요.')}draw()}
- if(t.id==='varp')varWho();if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
+ if(t.id==='varp')varWho();if(t.id==='main'&&hex(t.value)&&cur()?.facts){setMain(cur(),{hex:t.value,told:true});saveM();draw()}if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching)teach(t,true)}
  if(f.id==='askf'){document.activeElement?.blur();answer()}
