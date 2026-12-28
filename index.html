@@ -127,15 +127,23 @@ dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SLOT=['아침','낮','밤'],COL=['#d9264a','#2f6fdb','#1f9a74','#e08a00','#8a4fd0','#c2479b','#4b7f8c','#8b5a2b'];
-const CK={role:'신분·역할',trait:'성격',want:'원하는 것',fear:'두려워하거나 피하는 것',never:'절대 안 하는 것',rel:'관계',secret:'비밀',voice:'말투',skill:'능력과 한계',routine:'일과',past:'과거',etc:'그 밖의 설정'};
-const WK={place:'장소',rule:'규칙',society:'사회',daily:'평범한 하루',start:'시작 상황',etc:'그 밖의 설정'};
+const CK={role:'신분·역할',trait:'성격',want:'원하는 것',fear:'두려워하거나 피하는 것',never:'절대 안 하는 것',look:'생김새',rel:'관계',secret:'비밀',voice:'말투',skill:'능력과 한계',routine:'일과',past:'과거',etc:'그 밖의 설정'};
+const WK={place:'장소',rule:'규칙',society:'사회',daily:'평범한 하루',start:'지금 세계에서 벌어지는 일',etc:'그 밖의 설정'};
 let M=null,B=null,sample=null,store=null,tab='stage',sel=null,busy=null,teaching=null,fresh=new Set(),answers={},wantStop=false;
-const snaps={};
+const snaps={};let shown=null,aiP=Promise.resolve(null),dt=0;
 
 /* ---------- 그림 ---------- */
-const face=(c)=>{const j=M?M.chars.findIndex(x=>x.id===c.id):-1,i=j<0?+c.id.slice(1)||0:j,col=COL[i%COL.length],h=i%4,skin=['#ffdcc2','#f3c6a3','#ffe4d1','#dba37c'][(i>>1)%4];
- const hair=['<path d="M16 27c-2-18 10-22 16-22s18 4 16 22c-3-7-6-10-9-11-6 4-14 5-19 4-2 2-3 4-4 7z"/>','<circle cx="32" cy="5" r="5"/><path d="M16 28c-2-16 8-21 16-21s18 5 16 21c-4-8-9-12-16-12s-12 4-16 12z"/>','<path d="M15 44c-4-28 6-38 17-38s21 10 17 38h-6c3-14 1-22-3-26-6 3-12 4-17 2-4 5-4 13-2 24z"/>','<path d="M17 24c0-13 7-18 15-18s15 5 15 18l-5-8-5 4-6-5-6 5-4-4z"/>'][h];
- return `<svg viewBox="0 0 64 76" aria-hidden="true"><path d="M6 76c0-20 10-27 26-27s26 7 26 27z" fill="${col}"/><path d="M24 48l8 14 8-14z" fill="#fff"/><path d="M32 62c10-2 26 0 26 14H32z" fill="#0002"/><path d="M27 40h10v10l-5 5-5-5z" fill="${skin}"/><ellipse cx="32" cy="28" rx="14" ry="16" fill="${skin}"/><g fill="${['#5a4636','#4b4560','#7a4a32','#6b6473'][(i+(i>>2))%4]}">${hair}</g><g fill="#221d2b"><circle cx="26.500" cy="30" r="1.700"/><circle cx="37.500" cy="30" r="1.700"/></g><path d="M29 37q3 2 6 0" stroke="#221d2b" stroke-width="1.500" fill="none"/></svg>`};
+/* 아이콘: AI는 아래 목록에서 고르기만 하고, 그림은 여기서 그린다 */
+const HAIR={short:['짧은 머리','<path d="M16 27c-2-18 10-22 16-22s18 4 16 22c-3-7-6-10-9-11-6 4-14 5-19 4-2 2-3 4-4 7z"/>'],bun:['올림머리·상투','<circle cx="32" cy="5" r="5"/><path d="M16 28c-2-16 8-21 16-21s18 5 16 21c-4-8-9-12-16-12s-12 4-16 12z"/>'],bob:['단발','<path d="M15 44c-4-28 6-38 17-38s21 10 17 38h-6c3-14 1-22-3-26-6 3-12 4-17 2-4 5-4 13-2 24z"/>'],spiky:['삐죽머리','<path d="M17 24c0-13 7-18 15-18s15 5 15 18l-5-8-5 4-6-5-6 5-4-4z"/>'],
+ long:['긴 생머리','<path d="M16 28c-2-17 8-22 16-22s18 5 16 22c-2-7-5-10-8-12-6 4-12 5-17 4-3 2-5 4-7 8z"/>','<path d="M13 66c-3-20-2-34 1-44C17 10 24 6 32 6s15 4 18 16c3 10 4 24 1 44z"/>'],ponytail:['묶은 머리','<path d="M16 27c-2-16 8-21 16-21s18 5 16 21c-4-8-9-11-16-11s-12 3-16 11z"/>','<path d="M42 10c14-2 18 10 15 22-1 7 1 12-3 18-6-5-6-12-6-20 0-8-3-13-6-20z"/>'],curly:['곱슬머리','<circle cx="18" cy="20" r="6"/><circle cx="23" cy="12" r="7"/><circle cx="32" cy="9" r="7"/><circle cx="41" cy="12" r="7"/><circle cx="46" cy="20" r="6"/><circle cx="16" cy="27" r="4"/><circle cx="48" cy="27" r="4"/>'],bald:['민머리','']};
+const EXTRA={glasses:['안경','<g fill="none" stroke="#221d2b" stroke-width="1.600"><circle cx="26" cy="30" r="4.600"/><circle cx="38" cy="30" r="4.600"/><path d="M30.600 30h2.800"/></g>'],beard:['수염',h=>`<path d="M19 33c1 12 7 16 13 16s12-4 13-16c-3 4-6 3-8 1.500-3-1.500-7-1.500-10 0-2 1.500-5 2.500-8-1.500zM29 37.500q3 2.500 6 0z" fill-rule="evenodd" fill="${h}"/>`],scar:['흉터','<path d="M41 23l3 11M40.500 27l4-1M41.500 31l4-1" stroke="#a8323f" stroke-width="1.300" fill="none"/>'],freckles:['주근깨','<g fill="#b0603a"><circle cx="22" cy="34" r=".8"/><circle cx="24.500" cy="35.500" r=".8"/><circle cx="39.500" cy="35.500" r=".8"/><circle cx="42" cy="34" r=".8"/></g>'],eyepatch:['안대','<path d="M17 22l30 8" stroke="#221d2b" stroke-width="1.500"/><path d="M33 26h9q1 8-4.500 8.500Q32 33 33 26z" fill="#221d2b"/>'],mask:['마스크','<path d="M19 33q13-4 26 0c0 8-6 13-13 13s-13-5-13-13z" fill="#f4f4f7" stroke="#221d2b" stroke-width="1"/>'],hat:['모자','<path d="M12 18q20-7 40 0v4q-20-6-40 0z" fill="#33303f"/><path d="M20 16V4q12-5 24 0v12q-12-3-24 0z" fill="#33303f"/>'],crown:['왕관','<path d="M19 13l-2-12 8 6 7-7 7 7 8-6-2 12q-13-4-26 0z" fill="#f2bd2d" stroke="#8a6310" stroke-width="1"/>'],earring:['귀걸이','<circle cx="17.500" cy="36" r="2" fill="#f2bd2d"/><circle cx="46.500" cy="36" r="2" fill="#f2bd2d"/>'],
+ catears:['고양이·여우 귀',h=>`<path d="M16 18L15 1l12 8zM48 18l1-17-12 8z" fill="${h}"/><path d="M18 12l-.5-6 5 4zM46 12l.5-6-5 4z" fill="#f3a6b0"/>`],rabbitears:['토끼 귀',h=>`<path d="M21 12C14-2 19-9 23-7s5 9 5 17zM43 12c7-14 2-21-2-19s-5 9-5 17z" fill="${h}"/>`],horns:['뿔','<path d="M20 13C12 10 12 3 14-1c2 6 6 7 11 9zM44 13c8-3 8-10 6-14-2 6-6 7-11 9z" fill="#e9dfc8" stroke="#6b5c3c" stroke-width="1"/>']};
+const hex=x=>/^#[0-9a-f]{6}$/i.test(x)?x:null;
+const face=(c)=>{const j=M?M.chars.findIndex(x=>x.id===c.id):-1,i=j<0?+c.id.slice(1)||0:j,k=c.icon||{},ex=(k.extras||[]).filter(x=>Object.hasOwn(EXTRA,x)),
+ col=hex(k.clothes)||COL[i%COL.length],skin=hex(k.skin)||['#ffdcc2','#f3c6a3','#ffe4d1','#dba37c'][(i>>1)%4],hc=hex(k.hairColor)||['#5a4636','#4b4560','#7a4a32','#6b6473'][(i+(i>>2))%4],eye=hex(k.eyes)||'#221d2b',
+ st=HAIR[Object.hasOwn(HAIR,k.hair)?k.hair:['short','bun','bob','spiky'][i%4]];
+ return `<svg viewBox="0 -9 64 85" aria-hidden="true"><g fill="${hc}">${st[2]||''}</g><path d="M6 76c0-20 10-27 26-27s26 7 26 27z" fill="${col}"/><path d="M24 48l8 14 8-14z" fill="#fff"/><path d="M32 62c10-2 26 0 26 14H32z" fill="#0002"/><path d="M27 40h10v10l-5 5-5-5z" fill="${skin}"/><ellipse cx="32" cy="28" rx="14" ry="16" fill="${skin}"/><g fill="${eye}"><circle cx="26.500" cy="30" r="1.900"/><circle cx="37.500" cy="30" r="1.900"/></g><path d="M29 37q3 2 6 0" stroke="#221d2b" stroke-width="1.500" fill="none"/><g fill="${hc}">${st[1]}</g>${ex.map(x=>{const d=EXTRA[x][1];return typeof d==='function'?d(hc):d}).join('')}</svg>`};
+function setIcon(o,n){if(!n||typeof n!=='object')return;const k={...o.icon};if(Object.hasOwn(HAIR,n.hair))k.hair=n.hair;['hairColor','skin','eyes','clothes'].forEach(x=>{if(hex(n[x]))k[x]=n[x]});if(Array.isArray(n.extras))k.extras=[...new Set(n.extras)].filter(x=>Object.hasOwn(EXTRA,x));o.icon=k}
 const scene=n=>{const f='fill="currentColor"',v=/궁|전$|성$|사당|절|한옥/.test(n)?`<path ${f} d="M0 60q30-4 44-26h112q14 22 44 26v8H0zM24 68h152v52H24z"/><path ${f} d="M66 34q12-3 18-16h32q6 13 18 16z"/>`:/시장|가게|상점|거리|골목|주막|카페|식당/.test(n)?`<path ${f} d="M8 48h52l8 20H0zM74 38h52l8 22H66zM140 48h52l8 20h-68zM8 68h50v52H8zM76 60h48v60H76zM142 68h48v52h-48z"/>`:/숲|산|정원|공원|들|강|바다/.test(n)?`<path ${f} d="M0 120V84q50-24 100-6t100-4v46z"/><path ${f} d="M32 96L52 26l20 70zM86 90l22-74 22 74zM144 94l18-60 18 60z"/>`:/문|길|역|항구|국경/.test(n)?`<path ${f} d="M20 30h160v14H20zM32 44h18v76H32zM150 44h18v76h-18zM10 22q90-18 180 0v8H10z"/>`:`<path ${f} d="M20 52L100 16l80 36v68H20z"/><path fill="var(--panel)" d="M50 66h26v26H50zM124 66h26v26h-26zM88 84h24v36H88z"/>`;return `<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${v}</svg>`};
 
 /* ---------- 저장: 문서마다 한 번에 하나씩 쓴다 ---------- */
@@ -151,6 +159,9 @@ const later=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Erro
 /* ---------- 데이터 ---------- */
 const char=id=>M.chars.find(c=>c.id===id),nm=id=>char(id)?.name||'누군가',on=id=>B.st.cast.find(c=>c.id===id);
 const places=()=>[...new Set(M.world.facts.filter(f=>f.k==='place').map(f=>f.name||f.t))];
+/* 삭제한 인물은 이름만 남겨 지난 사건에 표시하고, 무대와 목록에서는 뺀다 */
+const live=()=>M.chars.filter(c=>!c.gone),gone=id=>!!char(id)?.gone;
+function clean(){const s=B.st;s.cast=s.cast.filter(c=>char(c.id)&&!gone(c.id));s.know=s.know.filter(k=>!gone(k.who));s.rel=s.rel.filter(r=>!gone(r.who)&&!gone(r.to));if(B.asks.some(a=>gone(a.about))){B.asks=B.asks.filter(a=>!gone(a.about));answers={};if(!B.asks.length)B.run=null}}
 const ev=id=>B.events.find(e=>e.id===id);
 const at=(d,s)=>`${d}일차 ${SLOT[s]}`;
 const newBranch=(name)=>({id:nid('b'),name,st:{day:1,slot:0,mid:false,cast:[],know:[],rel:[],later:[]},events:[],snaps:[],asks:[],run:null});
@@ -234,12 +245,16 @@ function teachPrompt(o,text){const W=o===M.world,K=W?WK:CK,inSim=!W&&on(o.id);
 
 # 규칙
 - 작가가 말한 것만 설정으로 저장합니다. 추측해서 채우지 마세요. "모르겠다"고 하면 비워두고 다른 것을 물으세요.
-- 질문은 한 번에 하나, 행동이나 전개가 가장 크게 달라질 부분부터. ${W?'장소(최소 3곳), 규칙과 대가, 사회와 권력, 평범한 하루, 시작 상황이 필요합니다.':'"두려운 것은?"보다 "친구의 배신을 알면 바로 따지나요, 숨기나요?"처럼 구체적인 상황으로 물으세요. 신분·역할, 성격, 원하는 것, 두려운 것이나 절대 안 하는 것이 먼저 필요합니다.'}
+- 질문은 한 번에 하나, 행동이나 전개가 가장 크게 달라질 부분부터. ${W?'장소(최소 3곳), 규칙과 대가, 사회와 권력, 이곳 사람들의 평범한 하루, 시작 상황이 필요합니다.\n- 세계 자체만 물으세요. 주인공이 누구인지, 특정 인물의 성격, 목표, 과거, 관계, 행동은 절대 묻지 마세요. 인물은 다른 탭에서 따로 배웁니다. 질문의 주어는 장소, 제도, 집단, 자연, 역사, 규칙이어야 합니다.\n- 시작 상황은 주인공의 처지가 아니라 지금 이 세계에서 벌어지고 있는 일입니다. 예: "요즘 섬들 사이에 갈등이나 변화가 있나요?"\n- 작가가 특정 인물 이야기를 하면 세계에 해당하는 부분만 저장하고, 인물 내용은 인물 탭에서 알려달라고 reply에 짧게 적으세요. 그 인물에 대해 되묻지 마세요.\n- 이전 대화에서 AI가 인물에 관해 물었더라도 이어가지 말고 세계에 관한 질문으로 바꾸세요.':'"두려운 것은?"보다 "친구의 배신을 알면 바로 따지나요, 숨기나요?"처럼 구체적인 상황으로 물으세요. 신분·역할, 성격, 원하는 것, 두려운 것이나 절대 안 하는 것이 먼저 필요합니다.'}
 - 이미 있는 설정과 모순되면 저장하지 말고 어느 쪽이 맞는지 물으세요.
 - known: ${W?'그 세계 사람들이 모두 아는 공개 정보면 true, 숨겨진 진실이면 false. 애매하고 중요하면 물으세요.':'인물 본인이 아는 사실이면 true, 본인도 모르는 출생의 비밀 등은 false. 애매하고 중요하면 "본인은 아나요?"라고 물으세요.'}
 - ready: ${W?'위 다섯 가지를 모두 알면 true.':'처음 보는 상황에서 이 인물의 행동을 근거와 함께 예측할 수 있으면 true.'} ready여도 질문은 계속합니다.
 - k는 다음 중 하나: ${Object.entries(K).map(([a,b])=>`${a}(${b})`).join(', ')}
-${W?'- 장소는 한 곳마다 따로 k=place로 저장하고 name에 짧은 장소 이름을 넣으세요.':`- 세계관 참고: ${M.world.facts.map(f=>(f.name?f.name+': ':'')+f.t).join(' / ').slice(0,3000)}\n- 다른 인물: ${M.chars.filter(c=>c!==o).map(c=>`${c.name}(${c.facts.find(f=>f.k==='role')?.t||'?'})`).join(', ')||'없음'}`}
+${W?'- 장소는 한 곳마다 따로 k=place로 저장하고 name에 짧은 장소 이름을 넣으세요.':`- 세계관 참고: ${M.world.facts.map(f=>(f.name?f.name+': ':'')+f.t).join(' / ').slice(0,3000)}\n- 다른 인물: ${live().filter(c=>c!==o).map(c=>`${c.name}(${c.facts.find(f=>f.k==='role')?.t||'?'})`).join(', ')||'없음'}`}${W?'':`
+- icon: 작가가 생김새(머리, 눈, 피부, 옷, 장신구 등)를 말했거나 이미 배운 생김새가 지금 아이콘과 다르면 채우고, 아니면 null. 말하지 않은 항목은 null로 두고 짐작하지 마세요. 색은 #rrggbb. 목록에 없는 모양은 가장 가까운 것을 고르고, 표현할 수 없는 특징은 reply에 짧게 알려주세요. 생김새는 설정(k=look)으로도 저장하세요.
+  hair: ${Object.entries(HAIR).map(([a,b])=>`${a}(${b[0]})`).join(', ')}
+  extras(있어야 할 것 전체 목록): ${Object.entries(EXTRA).map(([a,b])=>`${a}(${b[0]})`).join(', ')}
+  지금 아이콘: ${JSON.stringify(o.icon||{})}`}
 
 # 지금까지 아는 설정
 ${o.facts.map(f=>`${f.id} [${f.k}] ${f.name?f.name+': ':''}${f.t}${f.known===false?' (known:false)':''}`).join('\n')||'(없음)'}
@@ -251,8 +266,12 @@ ${o.chat.slice(-10).map(m=>`${m.r==='ai'?'AI':'작가'}: ${m.t}${m.q?' '+m.q:''}
 ${text.slice(0,30000)}
 
 # 출력: 아래 모양의 JSON 하나만
-{"facts":[{"op":"add|edit|delete","id":"edit·delete할 때 기존 id","k":"종류","t":"설정 한 문장","name":null,"known":true}],"reply":"이해한 내용 한두 문장","q":"다음 질문 하나","ready":false,"predict":${W?'null':'"ready일 때만: ~한 상황이면 ~할 것이다. 왜냐하면 ~"'},"clash":${inSim?'{"event":"e숫자","text":"충돌 설명"} 또는 null':'null'}}`}
+{"facts":[{"op":"add|edit|delete","id":"edit·delete할 때 기존 id","k":"종류","t":"설정 한 문장","name":null,"known":true}],"reply":"이해한 내용 한두 문장","q":"다음 질문 하나","ready":false,"predict":${W?'null':'"ready일 때만: ~한 상황이면 ~할 것이다. 왜냐하면 ~"'},${W?'':'"icon":{"hair":null,"hairColor":null,"skin":null,"eyes":null,"clothes":null,"extras":null} 또는 null,'}"clash":${inSim?'{"event":"e숫자","text":"충돌 설명"} 또는 null':'null'}}`}
 
+/* ---------- AI 연결 ---------- */
+async function ai(){if(sample)return true;note('AI에 연결하는 중이에요. 적은 내용은 그대로 있어요.');await aiP;note(sample?'':'이 화면에서는 AI를 쓸 수 없어요. 적은 내용은 지우지 않았어요. claude.ai에서 로그인한 상태로 이 페이지를 열어주세요.');return !!sample}
+/* 쓰던 글은 대상마다 따로 두고 저장한다. 보내기에 성공해야만 지운다 */
+function fill(t){const o=cur();o.draft=(o.draft?o.draft+'\n':'')+t;shown=null;saveM();draw();$('sayt').focus()}
 /* ---------- AI 오류 ---------- */
 const why=e=>({not_granted:'Claude 사용을 허용해야 시뮬레이션할 수 있어요. 새로고침한 뒤 허용해 주세요.',rate_limited:e.reason==='usage_limit'?'Claude 사용 한도에 도달했어요. 한도가 풀리면 이어서 할 수 있습니다.':'요청이 몰렸어요. 잠시 뒤 다시 눌러주세요.',session_expired:'다시 로그인해 주세요.',refused:'AI가 이 내용은 진행할 수 없다고 했어요. 상황을 조금 바꿔보세요.',invalid_json:'AI 답을 읽지 못했어요. 다시 시도해 주세요.',sampling_disabled:'이 계정에서는 Claude를 쓸 수 없어요.'}[e?.code]||'AI 연결이 끊겼어요. 다시 시도해 주세요.');
 function note(t){$('msg').hidden=!t;$('msg').firstElementChild.textContent=t||''}
@@ -293,7 +312,7 @@ async function step(mode){ // true면 끝까지 진행됨
   return true
  }catch(e){if(e?.code!=='cancelled')note(why(e));return false}
  finally{busy=null;saveB();saveM()}}
-async function run(){if(busy||!B.run)return;if(!sample)return note('AI에 연결되지 않았어요. claude.ai에서 로그인한 상태로 열어주세요.');wantStop=false;note('');
+async function run(){if(busy||!B.run)return;if(!await ai()||busy)return;wantStop=false;note('');
  while(B.run&&!wantStop){const r=B.run;if(r.mode==='slot'&&!B.st.mid)snap('시간대 시작');
   const ok=await step(r.mode);if(!ok)break;
   if(r.mode==='chain'||--r.left<=0)B.run=null}
@@ -309,20 +328,20 @@ function answer(){const w=[];B.asks.forEach((a,i)=>{const v=(answers[i]||'').tri
 
 /* ---------- 학습 ---------- */
 const cur=()=>tab==='world'?M.world:char(sel);
-async function teach(text){const o=cur();if(!o||teaching||!text.trim())return;if(!sample)return note('AI에 연결되지 않았어요. claude.ai에서 로그인한 상태로 열어주세요.');
- note('');const p=teachPrompt(o,text);o.chat.push({r:'me',t:text});teaching=o;saveM();drawTeach();
+async function teach(text,typed){const o=cur();if(!o||teaching||!text.trim()||!await ai()||teaching)return;
+ note('');if(typed){o.draft='';if(shown===o.id)$('sayt').value=''}const p=teachPrompt(o,text);o.chat.push({r:'me',t:text});teaching=o;saveM();drawTeach();
  try{const r=await sample.json(p,{cache:false}),K=o===M.world?WK:CK;
   arr(r.facts).forEach(f=>{const i=o.facts.findIndex(x=>x.id===f?.id);if(f?.op==='delete'){if(i>=0)o.facts.splice(i,1);return}if(!f?.t)return;
    const v={k:K[f.k]?f.k:'etc',t:String(f.t),name:f.k==='place'?String(f.name||f.t).slice(0,20):null,known:f.known!==false};if(f.op==='edit'&&i>=0){moved(o.facts[i],v);Object.assign(o.facts[i],v)}else o.facts.push({id:nid(o===M.world?'w':'f'),...v})});
-  o.ok=!!r.ready;if(ready(o))o.once=true;if(r.predict)o.predict=String(r.predict);
+  if(K===CK)setIcon(o,r.icon);o.ok=!!r.ready;if(ready(o))o.once=true;if(r.predict)o.predict=String(r.predict);
   o.chat.push({r:'ai',t:String(r.reply||'저장했어요.'),q:String(r.q||''),clash:r.clash&&ev(r.clash.event)?{event:r.clash.event,b:B.id,text:String(r.clash.text||'')}:null});
- }catch(e){o.chat.pop();if(!$('sayt').value)$('sayt').value=text;note(why(e))}
+ }catch(e){o.chat.pop();if(typed){o.draft=text+(o.draft?'\n'+o.draft:'');shown=null}note(why(e)+(typed?' 적은 내용은 입력칸에 되돌려 두었어요.':''))}
  teaching=null;saveM();draw()}
 function moved(a,b){if(a.k==='place'&&b.name&&a.name!==b.name)B.st.cast.forEach(p=>{if(p.place===a.name)p.place=b.name})}
 
 /* ---------- 화면 ---------- */
 function draw(){const h=!M;$('hello').hidden=!h;$('tabs').hidden=$('fresh').hidden=h;$('title').textContent=M?M.title:'캐릭터 시뮬레이터';
- $('stage').hidden=h||tab!=='stage';$('teach').hidden=h||tab==='stage';if(h)return;
+ $('stage').hidden=h||tab!=='stage';$('teach').hidden=h||tab==='stage';if(h)return;clean();
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===tab));
  document.body.dataset.slot=B.st.slot;tab==='stage'?drawStage():drawTeach()}
 const nameOf=e=>e.who?esc(nm(e.who)):'사건';
@@ -348,16 +367,16 @@ function drawStage(){if(tab!=='stage')return;const st=B.st,ps=places(),wl=lacks(
  $('events').innerHTML=B.events.map(e=>{const h=at(e.day,e.slot),t=h!==k?`<div class="when">${h}</div>`:'';k=h;return t+evHTML(e)}).join('')||(busy?'':`<p class="soft" style="padding:24px 0">아직 아무 일도 없어요. "한 시간대 진행"을 누르면 인물들이 스스로 움직입니다. 인물을 누르면 속사정을 보거나 행동을 시킬 수 있어요.</p>`);
  $('tail').innerHTML=busy?'<p class="wait">인물들이 생각하는 중</p>':'';fresh.clear();if(wide&&near)box.scrollTop=box.scrollHeight}
 function drawAsks(){$('asks').innerHTML=B.asks.length?`<form class="ask" id="askf"><h3>진행하려면 설정이 필요해요</h3>${B.asks.map((a,i)=>`<div class="q"><label for="a${i}">${esc(a.q)}</label>${a.yn?`<div class="row"><button type="button" data-a="yn" data-v="${i}" data-t="있음" aria-pressed="${answers[i]==='있음'}">있음</button><button type="button" data-a="yn" data-v="${i}" data-t="없음" aria-pressed="${answers[i]==='없음'}">없음</button></div>`:''}<input id="a${i}" data-ans="${i}" value="${esc(answers[i]||'')}" placeholder="${a.yn?'또는 직접 설명':'직접 설명'}" autocomplete="off"></div>`).join('')}<button class="go">답하고 계속</button></form>`:''}
-function drawTeach(){const W=tab==='world';if(!W&&!char(sel))sel=M.chars[0]?.id||null;const o=cur();
- $('who').hidden=W;$('who').innerHTML=M.chars.map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+'<button data-a="newc" style="padding-left:14px">새 인물</button>';
- $('talk').hidden=$('know').hidden=!o;if(!o)return;
+function drawTeach(){const W=tab==='world';if(!W&&(!char(sel)||gone(sel)))sel=live()[0]?.id||null;const o=cur();
+ $('who').hidden=W;$('who').innerHTML=live().map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+'<button data-a="newc" style="padding-left:14px">새 인물</button>';
+ $('talk').hidden=$('know').hidden=!o;if(!o)return;if(shown!==o.id){$('sayt').value=o.draft||'';shown=o.id}
  $('sayl').textContent=W?'세계관 알려주기':`${o.name}에 대해 알려주기`;$('send').disabled=$('skip').disabled=!!teaching;
  $('log').innerHTML=o.chat.map((m,i)=>`<p class="${m.r}">${esc(m.t)}</p>${m.q?`<p class="ai q">${esc(m.q)}</p>`:''}${m.clash&&!m.clash.done?`<div class="ask" style="margin:0"><p>${esc(m.clash.text)}</p><div class="row"><button data-a="clash" data-v="${i}" data-t="keep">그대로 두기</button><button data-a="clash" data-v="${i}" data-t="ex">예외로 설명하기</button><button data-a="clash" data-v="${i}" data-t="re">그 지점부터 다시</button></div></div>`:''}`).join('')+(teaching===o?'<div class="wait">정리하는 중</div>':'');$('log').scrollTop=1e9;
  const K=W?WK:CK,l=lacks(o),r=ready(o);
  $('know').innerHTML=`<div class="ready"><h2>${r?(W?'시뮬레이션 가능':on(o.id)?'무대에 있음':'추가 가능'):'학습 중'}</h2><p>${r?(o.predict?esc(o.predict):'계속 가르칠수록 더 정교해져요.'):l.length?`아직 몰라요: ${esc(l.join(', '))}`:'조금만 더 알려주면 행동을 예측할 수 있어요.'}</p>
  ${!W&&!on(o.id)?`<div class="row"><button class="go" data-a="add" ${r&&places().length?'':'disabled'}>무대에 올리기</button></div>`:''}
- ${W?'':`<label class="ck"><input type="checkbox" id="safe" ${o.safe?'checked':''}>죽지 않음</label>`}</div>
- <h3>${W?'배운 설정':esc(o.name)+' 설정'}</h3><dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(x.name)}</b> `:''}${esc(x.t)}${x.known===false?`<span class="tag no">${W?'비공개':'본인은 모름'}</span>`:''}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`}
+ ${W?'':`<label class="ck"><input type="checkbox" id="safe" ${o.safe?'checked':''}>죽지 않음</label><div class="row"><button data-a="ren">이름 고치기</button><button data-a="del">인물 삭제</button></div>`}</div>
+ ${W?'':`<div class="row"><span style="width:96px">${face(o)}</span><p class="soft" style="flex:1">머리, 눈, 옷, 안경 같은 생김새를 말해주면 이 아이콘도 바뀌어요.</p></div>`}<h3>${W?'배운 설정':esc(o.name)+' 설정'}</h3><dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(x.name)}</b> `:''}${esc(x.t)}${x.known===false?`<span class="tag no">${W?'비공개':'본인은 모름'}</span>`:''}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`}
 function dlg(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
 const shut='<button type="button" data-a="close">닫기</button>',opt=(a,s)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(t)}</option>`).join('');
 const others=id=>B.st.cast.filter(c=>c.id!==id&&!c.dead).map(c=>[c.id,`${nm(c.id)} (${c.place})`]);
@@ -378,31 +397,37 @@ const A={
  tab(v){tab=v;draw()},hidemsg(){note('')},close(){$('dlg').close();$('dcmp').close()},
  ex(){example();saveM();saveB();draw()},own(){blank();tab='world';saveM();saveB();draw();$('sayt').focus()},
  fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 새 작품으로 바뀌고 다시 열 수 없어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
- wipe(){stop();A.close();const go=()=>{if(busy||teaching)return setTimeout(go,80);M=B=null;tab='stage';sel=null;hello();draw()};go()},
+ wipe(){stop();A.close();const go=()=>{if(busy||teaching)return setTimeout(go,80);M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
  play(v){if(busy)return;B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
  yn(v,t){answers[v]=t;$('a'+v).value=t;drawAsks()},
  pin(v){const e=ev(v);e.pin=!e.pin;saveB();drawStage()},
  why(v){const c=[];let e=ev(v);while(e&&!c.includes(e)){c.unshift(e);e=ev(e.cause)}dlg(`<div class="g"><h2>왜 이렇게 됐나</h2><div class="chain">${c.map(x=>`<div><b>${nameOf(x)}</b> <span class="soft">${at(x.day,x.slot)}</span><p>${esc(x.do)}</p>${x.why?`<p class="soft">이유: ${esc(x.why)}</p>`:''}</div>`).join('')}</div><div class="row">${shut}</div></div>`)},
- fix(v){const e=ev(v);tab='char';sel=e.who;draw();$('sayt').value=`"${e.do}" 이 인물은 이렇게 행동하지 않아. 왜냐하면 `;$('sayt').focus()},
+ fix(v){const e=ev(v);tab='char';sel=e.who;fill(`"${e.do}" 이 인물은 이렇게 행동하지 않아. 왜냐하면 `)},
  back(){dlg(`<div class="g"><h2>어디로 돌아갈까요?</h2><p class="soft">지금 흐름은 남고, 고른 지점에서 새 분기가 시작됩니다. 고정한 사건은 새 분기에서도 일어납니다.</p>${B.snaps.slice().reverse().map(s=>`<button data-a="rew" data-v="${s.id}">${esc(s.at)}, ${esc(s.label)}${B.events[s.n]?`<br><span class="soft">다음: ${esc(B.events[s.n].do.slice(0,60))}</span>`:''}</button>`).join('')}${shut}</div>`)},
  rew(v){A.close();rewind(v)},cmp(){const o=M.branches.filter(b=>b.id!==B.id);saveB();cmp(o[o.length-1].id,B.id)},
- pick(v){sel=v;$('sayt').value='';draw()},more(v){A.close();tab='char';sel=v;draw();$('sayt').focus()},
+ pick(v){sel=v;draw()},more(v){A.close();tab='char';sel=v;draw();$('sayt').focus()},
  newc(){dlg(`<form id="newf"><h2>새 인물</h2><label>이름<input id="newn" required maxlength="20" autocomplete="off"></label><div class="row"><button class="go">가르치기 시작</button>${shut}</div></form>`)},
+ ren(){const o=cur();if(busy||teaching)return note('AI가 답하는 중이에요. 끝난 뒤 다시 눌러주세요.');dlg(`<form id="renf" data-v="${o.id}"><h2>이름 고치기</h2><label>새 이름<input id="renn" required maxlength="20" autocomplete="off" value="${esc(o.name)}"></label><label class="ck"><input type="checkbox" id="rena" ${o.name.length>1?'checked':''}>설정, 대화, 지금 분기의 사건에 적힌 "${esc(o.name)}"도 함께 바꾸기</label><div class="row"><button class="go">저장</button>${shut}</div></form>`)},
+ del(){const o=cur();if(busy||teaching)return note('AI가 답하는 중이에요. 끝난 뒤 다시 눌러주세요.');dlg(`<div class="g"><h2>${esc(o.name)} 삭제</h2><p>가르친 설정과 대화가 모두 지워지고 되돌릴 수 없어요. 모든 분기의 무대에서도 빠집니다. 이미 일어난 사건 기록은 남습니다.</p><div class="row"><button class="go" data-a="delok" data-v="${o.id}">삭제</button>${shut}</div></div>`)},
+ delok(v){const o=char(v);Object.assign(o,{gone:true,facts:[],chat:[],draft:'',predict:'',icon:null,ok:false,once:false});clearTimeout(dt);if(B.run&&!B.asks.length)B.run=null;sel=null;shown=null;A.close();draw();$('sayt').value=cur()?.draft||'';saveM();saveB()},
  skip(){teach('모르겠어요. 이건 비워두고 다른 걸 물어봐 주세요.')},
  add(){const o=cur();dlg(`<form id="addf" data-v="${o.id}"><h2>${esc(o.name)} 무대에 올리기</h2><label>어디에 나타나나요<select id="addp">${opt(places().map(p=>[p,p]))}</select></label><label>지금 목표 (선택)<input id="addg" autocomplete="off"></label><label class="ck"><input type="checkbox" id="addr">등장하자마자 주변 반응 보기</label><div class="row"><button class="go">올리기</button>${shut}</div></form>`)},
  edit(v){const o=cur(),f=o.facts.find(x=>x.id===v);dlg(`<form id="editf" data-v="${v}"><h2>설정 고치기</h2>${f.k==='place'?`<label>장소 이름<input id="edn" required value="${esc(f.name)}"></label>`:''}<label>내용<textarea id="edt" required>${esc(f.t)}</textarea></label><label class="ck"><input type="checkbox" id="edk" ${f.known===false?'':'checked'}>${tab==='world'?'모든 인물이 아는 공개 정보':'본인이 아는 사실'}</label><div class="row"><button class="go">저장</button><button type="button" data-a="delf" data-v="${v}">삭제</button>${shut}</div></form>`)},
  delf(v){const o=cur();o.facts=o.facts.filter(f=>f.id!==v);A.close();saveM();draw()},
- async clash(v,t){const o=cur(),c=o.chat[v].clash;c.done=true;saveM();if(t==='ex'){draw();const e=ev(c.event);$('sayt').value=`"${e?.do||'그 행동'}"은 예외였어. 그때는 `;$('sayt').focus()}else if(t==='re'){if(B.id!==c.b){try{B=await load(c.b)||B;M.cur=B.id}catch(e){}}const i=B.events.findIndex(e=>e.id===c.event),s=B.snaps.filter(s=>s.n<=i).pop();s?rewind(s.id):note('그 행동 이전의 저장 지점이 없어요.')}else draw()}};
+ async clash(v,t){const o=cur(),c=o.chat[v].clash;c.done=true;saveM();if(t==='ex'){const e=ev(c.event);fill(`"${e?.do||'그 행동'}"은 예외였어. 그때는 `)}else if(t==='re'){if(B.id!==c.b){try{B=await load(c.b)||B;M.cur=B.id}catch(e){}}const i=B.events.findIndex(e=>e.id===c.event),s=B.snaps.filter(s=>s.n<=i).pop();s?rewind(s.id):note('그 행동 이전의 저장 지점이 없어요.')}else draw()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
-document.addEventListener('input',e=>{const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
+document.addEventListener('input',e=>{if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='branch'){saveB();try{const b=await load(t.value);if(!b)throw 0;B=b;M.cur=b.id;answers={};saveM()}catch(x){note('분기를 불러오지 못했어요.')}draw()}
  if(t.id==='varp')varWho();if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
- if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching){$('sayt').value='';teach(t)}}
+ if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching)teach(t,true)}
  if(f.id==='askf'){document.activeElement?.blur();answer()}
  if(f.id==='act'){const id=f.dataset.v,p=on(id),to=$('actto')?.value,t=$('actt').value.trim();if(!t)return;A.close();if(to)p.place=on(to).place;inject({who:id,place:p.place,do:(to?nm(to)+'에게: ':'')+t,to:to?[to]:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p.place).map(c=>c.id)})}
  if(f.id==='varf'){const t=$('vart').value.trim(),p=$('varp').value,s=[...f.querySelectorAll('#varw input:checked')].map(x=>x.value);if(!t)return;A.close();inject({who:null,place:p,do:t,to:[],seen:s})}
  if(f.id==='newf'){const n=$('newn').value.trim();if(!n)return;const c={id:nid('c'),name:n,facts:[],ok:false,chat:[{r:'ai',t:`${n}은(는) 어떤 사람인가요? 떠오르는 대로 편하게 알려주세요.`}]};M.chars.push(c);sel=c.id;A.close();saveM();draw();$('sayt').focus()}
+ if(f.id==='renf'){const o=char(f.dataset.v),a=o.name,n=$('renn').value.trim();if(!n)return;if(live().some(c=>c!==o&&c.name===n)){A.close();return note('같은 이름의 인물이 이미 있어요.')}
+  if($('rena').checked&&a!==n){const s=x=>typeof x==='string'?x.split(a).join(n):x,m=(l,...k)=>l.forEach(x=>k.forEach(y=>{if(x[y])x[y]=s(x[y])}));m(M.world.facts,'t');m(M.world.chat,'t','q');M.chars.forEach(c=>{m(c.facts,'t');m(c.chat,'t','q');m([c],'predict')});m(B.st.know,'text');m(B.st.rel,'text');m(B.st.later,'t');m(B.st.cast,'goal');m(B.events,'do','say','think','why','off');B.events.forEach(e=>e.out=e.out.map(s))}
+  o.name=n;A.close();saveM();saveB();draw()}
  if(f.id==='editf'){const x=cur().facts.find(y=>y.id===f.dataset.v),v={t:$('edt').value.trim(),known:$('edk').checked};if($('edn')){v.name=$('edn').value.trim();moved(x,v)}Object.assign(x,v);A.close();saveM();saveB();draw()}
  if(f.id==='addf'){const id=f.dataset.v,p=$('addp').value,r=$('addr').checked;B.st.cast.push({id,place:p,mood:'',goal:$('addg').value.trim(),dead:false});A.close();tab='stage';saveB();if(r)inject({who:id,place:p,do:'이곳에 나타난다.',to:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p).map(c=>c.id)});else draw()}});
 $('sayt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing)$('say').requestSubmit()});
@@ -410,15 +435,17 @@ $('sayt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaK
 /* ---------- 시작 ---------- */
 function hello(){$('hello').innerHTML=`<div class="cast">${['c3','c0','c1','c2'].map(id=>face({id})).join('')}</div><h2>인물을 풀어놓고 지켜보세요</h2><p>세계와 인물을 말로 가르치면, 인물들이 아는 만큼만 알고 스스로 움직입니다.</p><div class="row" style="justify-content:center"><button class="go" data-a="ex">예시 작품으로 시작</button><button data-a="own">내 작품 만들기</button></div>`}
 async function boot(){let db=null,uid=null;
- const C=window.claude;C?.use?.('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
+ const C=window.claude;
+ if(!C?.use){$('hello').innerHTML='<h2>여기서는 AI가 움직이지 않아요</h2><p>이 화면은 컴퓨터에 있는 파일이에요. 글을 쓰기 전에 아래 페이지로 옮겨주세요.</p><p><a href="https://claude.ai/artifact/KtfVWxRjtRWScatNG1y6kg" target="_blank" rel="noopener" style="color:inherit;font-weight:700">claude.ai에서 시뮬레이터 열기</a></p>';return}
+ aiP=C.use('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
  try{if(C?.use){db=await C.use('db');const u=db&&await C.use('user');uid=u&&await u.id()}}catch(e){}
  if(db&&uid){const p='data/users/'+uid+'/';store={get:async k=>{const s=await db.doc(p+k).get();if(!s.exists&&s.metadata?.fromCache)throw new Error('cache');return s.exists?s.data().json:null},set:(k,v)=>db.doc(p+k).set({json:v})}}
  else store={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
  try{const t=await later(store.get('main'),10000);if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
   else hello()}catch(e){store=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>저장된 작품을 덮어쓰지 않도록 멈췄습니다. 새로고침해 주세요.</p>';return}
  const d=await new Promise(r=>{const h=window.claude?.hot;if(h?.ready){h.ready(r);setTimeout(()=>r({}),1500)}else r({})});
- if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{};$('sayt').value=d.say||''}
- window.claude?.hot?.snapshot?.(()=>({tab,sel,answers,say:$('sayt').value}));draw()}
+ if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{}}
+ window.claude?.hot?.snapshot?.(()=>({tab,sel,answers}));draw()}
 boot();
 }
 </script>
