@@ -69,6 +69,7 @@ main{flex:1;min-height:0;overflow:auto}
 .ev.author{background:light-dark(#fff0f3,#3a1d27);margin-inline:-18px;padding-inline:18px}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:4px;background:var(--hot);color:var(--hotink);margin-left:4px}
 .tell{display:grid;gap:6px}.tell .tag{margin:0 0 0 4px}
+.bad{color:var(--hot);font-weight:700}.filebtn{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:6px;cursor:pointer;font-weight:400}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.filebtn:focus-within{outline:3px solid var(--hot);outline-offset:2px}
 .tag.no{background:var(--hair);color:var(--ink)}
 .ask{display:grid;gap:12px;border:2.5px solid var(--hot);padding:14px;background:var(--panel);margin:14px 0}
 .ask .q{display:grid;gap:6px}.ask .row button{min-height:40px}.ask button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -113,6 +114,7 @@ dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
     <button role="tab" data-a="tab" data-v="world">세계관</button>
   </nav>
   <span id="save" role="status"></span>
+  <button class="txt" id="bak" data-a="bak" hidden>백업</button>
   <button class="txt" id="fresh" data-a="fresh" hidden>새 작품</button>
 </header>
 <div id="msg" role="alert" hidden><span></span><button data-a="hidemsg">닫기</button></div>
@@ -359,14 +361,59 @@ function czTint(t,v){if(!hex(v))return;cz.k[t]=v;if(t==='main')cz.k.told=true}
 const scene=n=>{const f='fill="currentColor"',v=/궁|전$|성$|사당|절|한옥/.test(n)?`<path ${f} d="M0 60q30-4 44-26h112q14 22 44 26v8H0zM24 68h152v52H24z"/><path ${f} d="M66 34q12-3 18-16h32q6 13 18 16z"/>`:/시장|가게|상점|거리|골목|주막|카페|식당/.test(n)?`<path ${f} d="M8 48h52l8 20H0zM74 38h52l8 22H66zM140 48h52l8 20h-68zM8 68h50v52H8zM76 60h48v60H76zM142 68h48v52h-48z"/>`:/숲|산|정원|공원|들|강|바다/.test(n)?`<path ${f} d="M0 120V84q50-24 100-6t100-4v46z"/><path ${f} d="M32 96L52 26l20 70zM86 90l22-74 22 74zM144 94l18-60 18 60z"/>`:/문|길|역|항구|국경/.test(n)?`<path ${f} d="M20 30h160v14H20zM32 44h18v76H32zM150 44h18v76h-18zM10 22q90-18 180 0v8H10z"/>`:`<path ${f} d="M20 52L100 16l80 36v68H20z"/><path fill="var(--panel)" d="M50 66h26v26H50zM124 66h26v26h-26zM88 84h24v36H88z"/>`;return `<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${v}</svg>`};
 
 /* ---------- 저장: 문서마다 한 번에 하나씩 쓴다 ---------- */
-const dirty=new Map();let saving=false;
-function put(k,v){dirty.set(k,JSON.stringify(v));flush()}
-async function flush(){if(saving||!store)return;saving=true;$('save').textContent='저장 중';let ok=true;
- while(dirty.size){const [k,v]=dirty.entries().next().value;dirty.delete(k);try{await store.set(k,v)}catch(e){ok=false;if(!dirty.has(k))dirty.set(k,v);break}}
- saving=false;$('save').textContent=ok?(store.local?'이 브라우저에 저장됨':'저장됨'):'저장하지 못했어요. 다음 변경 때 다시 시도합니다.'}
-const saveM=()=>put('main',M),saveB=()=>put(B.id,B);
+const dirty=new Map();let saving=false,frozen=false,retry=0,rt=0,savedAt=0,lastN=0;
+const later=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]),nap=ms=>new Promise(r=>setTimeout(r,ms));
+/* 문서 하나는 256KB까지라서 긴 내용은 조각으로 나눈다. 새 조각을 모두 쓴 뒤에야 머리 문서가 새 조각을 가리키므로 중간에 끊겨도 이전 내용이 남는다 */
+const CUT=180000,bytes=s=>new TextEncoder().encode(JSON.stringify(s)).length;
+function pieces(v){if(bytes(v)<=CUT)return[v];const out=[];for(let i=0;i<v.length;){let n=Math.min(50000,v.length-i);while(n>1&&bytes(v.slice(i,i+n))>CUT)n>>=1;const c=v.charCodeAt(i+n-1);if(n>1&&c>=0xD800&&c<0xDC00)n--;out.push(v.slice(i,i+n));i+=n}return out}
+function cloud(db,uid){const p='data/users/'+uid+'/',slot=new Map(),me=Math.random().toString(36).slice(2);let rev=0;
+ const read=async k=>{let s;for(let i=0;i<4;i++){s=await db.doc(p+k).get();if(!s.metadata?.fromCache)return s;await nap(600)}if(!s.exists)throw new Error('cache');return s};
+ const st={get:async k=>{const s=await read(k);if(!s.exists)return null;const d=s.data();if(k==='main')rev=d.rev||0;slot.set(k,d.slot||null);if(typeof d.json==='string')return d.json;
+   if(!d.parts)throw new Error('shape');const a=await Promise.all(Array.from({length:d.parts},(_,i)=>read(`${k}~${d.slot}~${i}`))),v=a.map(x=>x.exists?x.data().part:'').join('');if(v.length!==d.len)throw new Error('parts');return v},
+  set:async(k,v)=>{const c=pieces(v),x=k==='main'?{rev:rev+1,by:me}:{};if(c.length===1){await db.doc(p+k).set({json:v,...x})}else{if(!slot.has(k)){const s=await read(k);slot.set(k,s.exists?s.data().slot||null:null)}
+    const s=slot.get(k)==='a'?'b':'a';for(let i=0;i<c.length;i++)await db.doc(`${p}${k}~${s}~${i}`).set({part:c[i]});await db.doc(p+k).set({parts:c.length,slot:s,len:v.length,...x});slot.set(k,s)}if(k==='main')rev++},
+  del:async k=>{const s=await read(k);if(!s.exists)return;const n=s.data().parts||0;await db.doc(p+k).delete();for(const q of ['a','b'])for(let i=0;i<n;i++)await db.doc(`${p}${k}~${q}~${i}`).delete();slot.delete(k)},
+  /* 다른 창이나 기기가 그사이에 저장했으면 false */
+  mine:async()=>{const s=await read('main');if(!s.exists)return true;const d=s.data();if((d.rev||0)===rev)return true;if(d.by===me){rev=d.rev;return true}return false}};return st}
+function put(k,v){if(frozen)return ice();dirty.set(k,JSON.stringify(v));flush()}
+function mark(t,bad){$('save').textContent=t;$('save').classList.toggle('bad',!!bad)}
+async function flush(){if(saving||!store||frozen||!dirty.size)return;saving=true;clearTimeout(rt);mark('저장 중');let ok=true;
+ try{if(store.mine&&!await later(store.mine(),20000)){saving=false;frozen=true;await freeze();return}
+  while(dirty.size){const k=[...dirty.keys()].find(x=>x!=='main')||'main',v=dirty.get(k);dirty.delete(k);try{await later(store.set(k,v),60000)}catch(e){if(!dirty.has(k))dirty.set(k,v);throw e}}
+ }catch(e){ok=false}
+ saving=false;if(ok){retry=0;savedAt=Date.now();mark(store.local?'이 브라우저에 저장됨':'저장됨')}else{mark('아직 저장하지 못했어요. 창을 닫지 마세요. 자동으로 다시 시도합니다.',true);rt=setTimeout(flush,Math.min(60000,3000*2**retry++))}}
+/* 다른 창이 더 새로운 내용을 저장했을 때: 덮어쓰지 않고 여기 내용을 백업에 남긴다 */
+let iceOk=false;
+async function freeze(){mark('이 창에서는 저장이 멈췄어요',true);stop();try{await backup('다른 창과 겹쳤을 때 이 창의 내용',true);iceOk=true}catch(e){}ice()}
+function ice(){dlg(`<div class="g"><h2>다른 창에서 더 새로운 내용이 저장됐어요</h2><p>서로 덮어쓰지 않도록 이 창은 저장을 멈췄어요. ${iceOk?'이 창에서 고친 내용은 백업에 남겨두었어요.':'이 창의 내용은 백업하지 못했어요. 필요한 글은 먼저 복사하거나 파일로 저장해 주세요.'}</p><p>페이지를 새로고침하면 최신 내용이 열려요. 앞으로는 한 창에서만 열어두는 게 좋아요.</p><div class="row">${iceOk?'':'<button data-a="savefile">파일로 저장</button>'}${shut}</div></div>`)}
+const saveM=()=>put('main',M),saveB=()=>{put(B.id,B);put('main',M)};
+
+/* ---------- 백업 ---------- */
+const AUTO=12;let bq=Promise.resolve();
+async function pack(){const w=M,cur=B,m=JSON.stringify(M),b=JSON.stringify(B),all=[];for(const x of w.branches)if(x.id!==cur.id){const t=await store.get(x.id).catch(()=>null);if(t)all.push(JSON.parse(t))}return{app:'character-simulator',v:1,at:Date.now(),M:JSON.parse(m),B:[JSON.parse(b),...all]}}
+const bakList=async()=>JSON.parse(await later(store.get('baks'),20000)||'[]');
+/* keep가 참이면 자동으로 지우지 않는다 */
+function backup(why,keep=false){const job=async()=>{if(!M||!store||store.local)return;const d=await pack(),k='bk'+d.at,l=await bakList();await later(store.set(k,JSON.stringify(d)),60000);
+  l.push({k,at:d.at,why,keep,title:M.title,n:d.M.chars.filter(c=>!c.gone).length,f:d.M.chars.reduce((s,c)=>s+c.facts.length,d.M.world.facts.length)});
+  const auto=l.filter(x=>!x.keep),old=auto.slice(0,Math.max(0,auto.length-AUTO));await later(store.set('baks',JSON.stringify(l.filter(x=>!old.includes(x)))),30000);for(const x of old)await store.del(x.k).catch(()=>{})};
+ const p=bq.then(job);bq=p.catch(()=>{});return p}
+async function autoBackup(){if(!M||!store||store.local||frozen)return;try{const l=await bakList(),a=l.filter(x=>!x.keep).pop();if(!a||Date.now()-a.at>6*36e5)await backup('자동')}catch(e){}}
+const okId=x=>typeof x==='string'&&/^[a-z]+\d+$/.test(x);
+function checkPack(d){const A=Array.isArray,m=d?.M,bs=d?.B;if(d?.app!=='character-simulator'||!m||!A(bs)||!bs.length||typeof m.title!=='string'||!A(m.world?.facts)||!A(m.world.chat)||!A(m.chars)||!A(m.branches))return false;
+ return m.world.facts.every(f=>okId(f.id))&&m.chars.every(c=>okId(c.id)&&typeof c.name==='string'&&A(c.facts)&&c.facts.every(f=>okId(f.id))&&A(c.chat))&&m.branches.every(b=>okId(b.id))&&bs.every(b=>okId(b.id)&&A(b.events)&&b.events.every(e=>okId(e.id))&&A(b.snaps)&&b.snaps.every(s=>okId(s.id))&&A(b.asks)&&A(b.st?.cast)&&b.st.cast.every(c=>okId(c.id))&&A(b.st.know)&&A(b.st.rel)&&A(b.st.later))}
+/* 백업을 연다. 지금 내용은 먼저 백업에 남긴다 */
+async function openPack(d){if(!checkPack(d))throw new Error('shape');stop();while(busy||teaching||scanning)await nap(80);if(M)await backup('다른 백업을 열기 전',true);const n=Math.max(M?.n||0,lastN,d.M.n||0,...d.B.map(b=>b.n||0));
+ const m=d.M,bs=d.B;m.branches=m.branches.filter(x=>bs.some(b=>b.id===x.id));if(!m.branches.length)throw new Error('shape');for(const k in snaps)delete snaps[k];M=m;M.n=n+1;B=bs.find(b=>b.id===m.cur)||bs.find(b=>b.id===m.branches[0].id);M.cur=B.id;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null;
+ answers={};sel=null;shown=null;tab='char';A.close();bs.forEach(b=>dirty.set(b.id,JSON.stringify(b)));saveM();draw()}
+async function bakDlg(){let l=[];const when=t=>new Date(t).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}),body=(x,s='')=>dlg(`<div class="g"><h2>백업</h2><p>${M?(dirty.size||saving?'지금 저장하는 중이에요.':savedAt?`마지막 저장: ${when(savedAt)}`:'저장된 내용을 열었어요. 그 뒤로 바뀐 것은 없어요.'):'지금 열린 작품이 없어요.'}</p>
+ <h3>내 컴퓨터에 파일로</h3><p class="soft">이 페이지가 지워져도 파일만 있으면 되살릴 수 있어요. 파일에는 작품 내용이 모두 들어 있으니 남에게 보내지 마세요.</p><div class="row">${M?'<button class="go" data-a="savefile">파일로 저장</button>':''}<label class="filebtn">파일에서 불러오기<input type="file" id="bakf" accept=".json,application/json"></label></div><p id="bakm" role="status">${esc(s)}</p>
+ <h3>자동 백업</h3>${x}<div class="row">${shut}${M&&!store?.local?'<button data-a="baknow">지금 백업하기</button>':''}</div></div>`);
+ if(store?.local)return body('<p class="soft">이 브라우저에 저장하는 동안에는 자동 백업이 없어요. 파일로 저장해 주세요.</p>');body('<p class="soft">불러오는 중</p>');
+ try{l=await bakList()}catch(e){if($('bakm'))body('<p class="soft">백업 목록을 불러오지 못했어요. 잠시 뒤 다시 열어주세요.</p>');return}
+ if($('bakm'))body(l.length?`<dl>${l.slice().reverse().map(x=>`<dd class="fact"><span><b>${esc(when(x.at))}</b> ${esc(x.title)}<br><span class="soft">${esc(x.why)}, 인물 ${+x.n||0}명, 설정 ${+x.f||0}개</span></span><button class="txt" data-a="bakopen" data-v="${esc(x.k)}">이때로 열기</button></dd>`).join('')}</dl>`:'<p class="soft">아직 없어요.</p>',$('bakm').textContent)}
+const bakMsg=t=>{if($('bakm'))$('bakm').textContent=t;else note(t)};
+addEventListener('beforeunload',e=>{if(!frozen&&(dirty.size||saving)){e.preventDefault();e.returnValue=''}});
 const nid=p=>p+(++M.n);
-const later=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 
 /* ---------- 데이터 ---------- */
 const char=id=>M.chars.find(c=>c.id===id),nm=id=>char(id)?.name||'누군가',on=id=>B.st.cast.find(c=>c.id===id);
@@ -381,7 +428,7 @@ const needC=[['trait'],['value','never','fear'],['want'],['role']];
 function lacks(o){const has=k=>o.facts.some(f=>f.k===k);if(o===M.world){const r=Object.keys(WK).filter(k=>k!=='etc'&&k!=='place'&&!has(k)).map(k=>WK[k]);if(places().length<3)r.unshift(`장소 ${3-places().length}곳 더`);return r}
  return needC.filter(a=>!a.some(has)).map(a=>CK[a[0]])}
 const ready=o=>!lacks(o).length&&(o.ok||o.once);
-function blank(){M={n:0,title:'새 작품',world:{id:'world',chat:[{r:'ai',t:'어떤 세계인가요? 떠오르는 대로 편하게 적어주세요. 메모나 원고를 붙여넣어도 됩니다.'}],facts:[],ok:false},chars:[],branches:[]};B=newBranch('원래 흐름');M.branches.push({id:B.id,name:B.name});M.cur=B.id}
+function blank(){M={n:lastN,title:'새 작품',world:{id:'world',chat:[{r:'ai',t:'어떤 세계인가요? 떠오르는 대로 편하게 적어주세요. 메모나 원고를 붙여넣어도 됩니다.'}],facts:[],ok:false},chars:[],branches:[]};B=newBranch('원래 흐름');M.branches.push({id:B.id,name:B.name});M.cur=B.id}
 function example(){blank();M.title='왕이 죽은 다음 날';const w=(k,t,name,pub=true)=>M.world.facts.push({id:nid('w'),k,t,name:name||null,known:pub});
  w('place','왕의 시신이 모셔진 곳. 세자가 머문다.','동궁전');w('place','재상과 대신들이 일하는 관청.','정무당');w('place','약재와 의서를 두고 왕실 병을 돌보는 곳.','내의원');w('place','궁의 북쪽 출입문. 밤에는 닫힌다.','북문');
  w('rule','국상 중에는 군사를 움직이려면 세자의 인장이 필요하다.');w('rule','초자연적인 힘은 없다.');w('society','재상이 대신 대부분을 거느리고, 세자는 아직 즉위하지 않아 힘이 약하다.');w('daily','아침에 문안과 조회, 낮에 각자 업무, 밤에는 통행을 삼간다.');w('start','어젯밤 왕이 갑자기 죽었다. 병사로 발표되었다.');w('start','실제로는 재상이 왕의 탕약에 독을 넣었다.',null,false);
@@ -401,7 +448,7 @@ async function rewind(id){stop();const m=B.snaps.find(x=>x.id===id);if(!m)return
  const b=newBranch(`분기 ${M.branches.length}`);b.st=JSON.parse(JSON.stringify(st));b.events=JSON.parse(JSON.stringify(old.events.slice(0,m.n)));b.snaps=old.snaps.filter(x=>x.n<=m.n&&+x.id.slice(1)<=+id.slice(1));
  pins.forEach(e=>b.st.later.push({day:e.day,slot:e.slot,t:`${nm(e.who)}: ${e.do}`,must:true}));
  B=b;M.branches.push({id:b.id,name:b.name});M.cur=b.id;answers={};saveB();saveM();tab='stage';draw();note(`${m.at} 지점에서 새 분기를 만들었어요. 원래 흐름은 그대로 있습니다.`)}
-async function load(id){const t=await later(store.get(id),10000);return t?JSON.parse(t):null}
+async function load(id){const t=await later(store.get(id),30000);return t?JSON.parse(t):null}
 
 /* ---------- 프롬프트 ---------- */
 function simPrompt(mode){const st=B.st,w=M.world.facts;
@@ -689,8 +736,11 @@ async function cmp(a,b){const get=async i=>i===B.id?B:load(i);let x,y;try{[x,y]=
 const A={
  tab(v){tab=v;draw()},hidemsg(){note('')},close(){$('dlg').close();$('dcmp').close()},
  ex(){example();saveM();saveB();draw()},own(){blank();tab='world';saveM();saveB();draw();$('sayt').focus()},
- fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 새 작품으로 바뀌고 다시 열 수 없어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
- wipe(){stop();A.close();const go=()=>{if(busy||teaching)return setTimeout(go,80);M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
+ bak(){bakDlg()},async baknow(){bakMsg('백업하는 중이에요.');try{await backup('직접 백업',true);await bakDlg();bakMsg('백업했어요.')}catch(e){bakMsg('백업하지 못했어요. 잠시 뒤 다시 눌러주세요.')}},
+ async bakopen(k){bakMsg('여는 중이에요.');try{const t=await later(store.get(k),30000);if(!t)throw 0;await openPack(JSON.parse(t));note('백업을 열었어요. 바로 전 내용도 백업에 남아 있어요.')}catch(e){bakMsg('열지 못했어요. 지금 작품은 그대로 있어요.')}},
+ async savefile(){bakMsg('파일을 만드는 중이에요.');try{const d=await window.claude.use('downloads');if(!d)throw{code:'unavailable'};const t=new Date(),z=n=>String(n).padStart(2,'0');await d.save({filename:`${M.title.replace(/[\\/:*?"<>|]/g,' ').trim()||'작품'} 백업 ${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}.json`,data:JSON.stringify(await pack())});bakMsg('파일로 저장했어요.')}catch(e){bakMsg(e?.code==='declined'?'저장을 취소했어요.':'여기서는 파일로 저장할 수 없어요. 컴퓨터 브라우저에서 열어 다시 해보세요.')}},
+ fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 백업에 남겨두고 새로 시작해요. 백업에서 언제든 다시 열 수 있어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
+ wipe(){stop();A.close();const go=async()=>{if(busy||teaching||scanning)return setTimeout(go,80);if(store?.local){note('이 브라우저에 저장하는 동안에는 자동 백업이 없어요. 먼저 백업에서 파일로 저장해 주세요.');return}try{await backup('새 작품을 시작하기 전',true)}catch(e){note('지금 작품을 백업하지 못해서 새로 시작하지 않았어요. 잠시 뒤 다시 눌러주세요.');return}lastN=M.n+1;M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
  play(v){if(busy)return;B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
  yn(v,t){answers[v]=t;$('a'+v).value=t;drawAsks()},
  pin(v){const e=ev(v);e.pin=!e.pin;saveB();drawStage()},
@@ -701,8 +751,8 @@ const A={
  pick(v){sel=v;draw()},more(v){A.close();tab='char';sel=v;draw();$('sayt').focus()},
  newc(){dlg(`<form id="newf"><h2>새 인물</h2><label>이름<input id="newn" required maxlength="20" autocomplete="off"></label><div class="row"><button class="go">가르치기 시작</button>${shut}</div></form>`)},
  ren(){const o=cur();if(busy||teaching)return note('AI가 답하는 중이에요. 끝난 뒤 다시 눌러주세요.');dlg(`<form id="renf" data-v="${o.id}"><h2>이름 고치기</h2><label>새 이름<input id="renn" required maxlength="20" autocomplete="off" value="${esc(o.name)}"></label><label class="ck"><input type="checkbox" id="rena" ${o.name.length>1?'checked':''}>설정, 대화, 지금 분기의 사건에 적힌 "${esc(o.name)}"도 함께 바꾸기</label><div class="row"><button class="go">저장</button>${shut}</div></form>`)},
- del(){const o=cur();if(busy||teaching)return note('AI가 답하는 중이에요. 끝난 뒤 다시 눌러주세요.');dlg(`<div class="g"><h2>${esc(o.name)} 삭제</h2><p>가르친 설정과 대화가 모두 지워지고 되돌릴 수 없어요. 모든 분기의 무대에서도 빠집니다. 이미 일어난 사건 기록은 남습니다.</p><div class="row"><button class="go" data-a="delok" data-v="${o.id}">삭제</button>${shut}</div></div>`)},
- delok(v){const o=char(v);Object.assign(o,{gone:true,facts:[],chat:[],draft:'',predict:'',sum:'',icon:null,ok:false,once:false});clearTimeout(dt);if(B.run&&!B.asks.length)B.run=null;sel=null;shown=null;A.close();draw();$('sayt').value=cur()?.draft||'';saveM();saveB()},
+ del(){const o=cur();if(busy||teaching)return note('AI가 답하는 중이에요. 끝난 뒤 다시 눌러주세요.');dlg(`<div class="g"><h2>${esc(o.name)} 삭제</h2><p>가르친 설정과 대화가 모두 지워져요. 지우기 직전 상태는 백업에 남겨둘게요. 모든 분기의 무대에서도 빠집니다. 이미 일어난 사건 기록은 남습니다.</p><div class="row"><button class="go" data-a="delok" data-v="${o.id}">삭제</button>${shut}</div></div>`)},
+ async delok(v){try{await backup(`${char(v).name} 삭제하기 전`,true)}catch(e){A.close();note('백업하지 못해서 삭제하지 않았어요. 잠시 뒤 다시 눌러주세요.');return}if(busy||teaching||scanning)return A.close();const o=char(v);Object.assign(o,{gone:true,facts:[],chat:[],draft:'',predict:'',sum:'',icon:null,ok:false,once:false});clearTimeout(dt);if(B.run&&!B.asks.length)B.run=null;sel=null;shown=null;A.close();draw();$('sayt').value=cur()?.draft||'';saveM();saveB()},
  step(v){const o=cur(),s=STEP.find(x=>x[0]===v);if(teaching||!s||stepOf(o)===s&&(o.turn||o.chat[o.chat.length-1]?.st))return;o.step=v;o.turn=0;if(o.chat[o.chat.length-1]?.st)o.chat.pop();o.chat.push({r:'ai',t:`${s[1]} 이야기로 넘어갈게요.`,q:v==='trait'&&doneOf(o).includes('trait')&&blank5(o).length?AXIS[blank5(o)[0]][2]:s[4].replace(/^(먼저|이제) /,''),st:1});saveM();draw();$('sayt').focus()},rescan(){scan([cur()])},mbtifix(){const o=cur();setType(o,o.mbti?'':guess(o));saveM();persDraw('mbtifix')},perscut(a){const o=cur();delete axes(o)[a];saveM();persDraw('p'+a)},
  cz(){const o=cur();cz={id:o.id,tab:'머리',k:JSON.parse(JSON.stringify(o.icon||{}))};cz.k.moles=molesOf(cz.k);czDraw()},cztab(v){cz.tab=v;czDraw()},
  czset(p,v){const l=looks({id:cz.id,icon:cz.k});if(p==='extras')cz.k.extras=l.extras.includes(v)?l.extras.filter(x=>x!==v):[...l.extras,v];else{if(p==='hair'||p==='back'){cz.k.hair=l.hair;cz.k.back=l.back}if(p==='eye'){cz.k.lid=l.lid;cz.k.low=l.low}cz.k[p]=v}czDraw(true)},
@@ -717,7 +767,7 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
 document.addEventListener('input',e=>{const ct=e.target.dataset?.c;if(cz&&(e.target.dataset?.st||e.target.dataset?.mo||e.target.id==='cztip')&&e.target.type!=='select-one'){czLive(e.target);czShow()}if(ct&&cz){czTint(ct,e.target.value);czShow()}if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='branch'){saveB();try{const b=await load(t.value);if(!b)throw 0;B=b;M.cur=b.id;answers={};saveM()}catch(x){note('분기를 불러오지 못했어요.')}draw()}
- if(t.dataset?.pe&&cur()?.facts){axes(cur())[t.dataset.pe]={v:+t.value,by:'me',why:''};saveM();persDraw('p'+t.dataset.pe)}if(t.id==='mbti'&&cur()?.facts){setType(cur(),t.value);saveM();persDraw('mbti')}if(t.name==='to')t.form.querySelector('[name=to]').setCustomValidity('');if(t.id==='tellk'||t.id==='tellm'){const s=$('tellk'),x=s.value?s.selectedOptions[0].textContent:'',m=$('tellm').value;$('tellrl').hidden=m==='true';if(m==='true'){if(t.id==='tellk'&&x)$('tellt').value=x}else{if(x&&!$('tellr').value.trim()||t.id==='tellk')$('tellr').value=x;if(x&&$('tellt').value.trim()===x)$('tellt').value=''}}if(t.id==='varp')varWho();if(t.dataset?.c&&cz){czTint(t.dataset.c,t.value);czDraw(true)}if(t.dataset?.same&&cz){const y=t.dataset.same,l=looks({id:cz.id,icon:cz.k});if(t.checked)delete cz.k[y];else cz.k[y]=y==='eyes2'?l.eyes:dim(l.hairColor);czDraw(true)}if(t.id==='czsoft'){cz.k.tipSoft=t.checked;czDraw(true)}if(cz&&(t.dataset?.st||t.dataset?.mo||t.id==='cztip')){czLive(t);czDraw(true)}if(t.id==='main'&&hex(t.value)&&cur()?.facts){setMain(cur(),{hex:t.value,told:true});saveM();draw()}if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
+ if(t.dataset?.pe&&cur()?.facts){axes(cur())[t.dataset.pe]={v:+t.value,by:'me',why:''};saveM();persDraw('p'+t.dataset.pe)}if(t.id==='mbti'&&cur()?.facts){setType(cur(),t.value);saveM();persDraw('mbti')}if(t.name==='to')t.form.querySelector('[name=to]').setCustomValidity('');if(t.id==='tellk'||t.id==='tellm'){const s=$('tellk'),x=s.value?s.selectedOptions[0].textContent:'',m=$('tellm').value;$('tellrl').hidden=m==='true';if(m==='true'){if(t.id==='tellk'&&x)$('tellt').value=x}else{if(x&&!$('tellr').value.trim()||t.id==='tellk')$('tellr').value=x;if(x&&$('tellt').value.trim()===x)$('tellt').value=''}}if(t.id==='bakf'&&t.files[0]){const f=t.files[0];bakMsg('여는 중이에요.');f.text().then(x=>openPack(JSON.parse(x))).then(()=>note('파일에서 작품을 불러왔어요. 전에 열려 있던 작품은 백업에 남아 있어요.')).catch(()=>bakMsg('이 파일은 열 수 없어요. 지금 작품은 그대로 있어요.'));t.value=''}if(t.id==='varp')varWho();if(t.dataset?.c&&cz){czTint(t.dataset.c,t.value);czDraw(true)}if(t.dataset?.same&&cz){const y=t.dataset.same,l=looks({id:cz.id,icon:cz.k});if(t.checked)delete cz.k[y];else cz.k[y]=y==='eyes2'?l.eyes:dim(l.hairColor);czDraw(true)}if(t.id==='czsoft'){cz.k.tipSoft=t.checked;czDraw(true)}if(cz&&(t.dataset?.st||t.dataset?.mo||t.id==='cztip')){czLive(t);czDraw(true)}if(t.id==='main'&&hex(t.value)&&cur()?.facts){setMain(cur(),{hex:t.value,told:true});saveM();draw()}if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching)teach(t,true)}
  if(f.id==='askf'){document.activeElement?.blur();answer()}
@@ -740,10 +790,13 @@ async function boot(){let db=null,uid=null;
  if(!C?.use){$('hello').innerHTML='<h2>여기서는 AI가 움직이지 않아요</h2><p>이 화면은 컴퓨터에 있는 파일이에요. 글을 쓰기 전에 아래 페이지로 옮겨주세요.</p><p><a href="https://claude.ai/artifact/KtfVWxRjtRWScatNG1y6kg" target="_blank" rel="noopener" style="color:inherit;font-weight:700">claude.ai에서 시뮬레이터 열기</a></p>';return}
  aiP=C.use('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
  try{if(C?.use){db=await C.use('db');const u=db&&await C.use('user');uid=u&&await u.id()}}catch(e){}
- if(db&&uid){const p='data/users/'+uid+'/';store={get:async k=>{const s=await db.doc(p+k).get();if(!s.exists&&s.metadata?.fromCache)throw new Error('cache');return s.exists?s.data().json:null},set:(k,v)=>db.doc(p+k).set({json:v})}}
- else store={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
- try{const t=await later(store.get('main'),10000);if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
-  else hello()}catch(e){store=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>저장된 작품을 덮어쓰지 않도록 멈췄습니다. 새로고침해 주세요.</p>';return}
+ let old=null;try{old=localStorage.getItem('sim:main')}catch(e){}
+ if(db&&uid)store=cloud(db,uid);
+ else if(old)store={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
+ else{$('hello').innerHTML='<h2>저장소에 연결하지 못했어요</h2><p>저장된 작품이 있다면 사라진 게 아니라 지금 불러오지 못한 거예요. claude.ai에 로그인되어 있는지 확인하고 새로고침해 주세요.</p>';return}
+ try{const t=await later(store.get('main'),40000);if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
+  else hello()}catch(e){store=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>작품은 저장소에 그대로 있어요. 덮어쓰지 않도록 멈췄으니 새로고침해 주세요.</p>';return}
+ $('bak').hidden=false;setTimeout(autoBackup,3000);setInterval(autoBackup,36e5);
  const d=await new Promise(r=>{const h=window.claude?.hot;if(h?.ready){h.ready(r);setTimeout(()=>r({}),1500)}else r({})});
  if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{}}
  window.claude?.hot?.snapshot?.(()=>({tab,sel,answers}));draw()}
