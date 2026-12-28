@@ -50,7 +50,7 @@ main{flex:1;min-height:0;overflow:auto}
 #places{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:16px 18px 28px}
 .place{border:2.5px solid var(--line);background:var(--panel);min-height:176px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
 .place>svg{position:absolute;inset:auto 0 0 0;width:100%;height:76%;color:var(--far);opacity:.62}
-.zone{grid-column:1/-1;border:2.5px solid var(--line);padding:12px;display:grid;gap:10px;justify-items:start;background:var(--bg)}.brrow{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0;padding:8px 0;border-bottom:1px solid #0002}.brrow label{flex:1 1 180px}.pn{all:unset;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.pn:focus-visible{outline:3px solid var(--hot);outline-offset:3px}.pn:disabled{cursor:default;text-decoration:none}.zh{width:100%;justify-content:space-between}.zh h2{margin:0}.loose{padding:0}.away{grid-column:1/-1;background:var(--bg);border:2.5px solid var(--line);padding:10px 12px}.tok small{font-size:12px}.tok{touch-action:none;user-select:none;-webkit-user-select:none}.tok *{pointer-events:none}.tok:not(.dead){cursor:grab}.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;margin:0;filter:drop-shadow(0 6px 8px #0005)}.lift{opacity:.3}[data-p].drop{outline:4px solid var(--hot);outline-offset:-2px}.zone .zone{padding:10px;border-width:2px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;width:100%}.place .more{position:absolute;top:0;right:2px}
+.zone{grid-column:1/-1;border:2.5px solid var(--line);padding:12px;display:grid;gap:10px;justify-items:start;background:var(--bg)}.brrow{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0;padding:8px 0;border-bottom:1px solid #0002}details summary{cursor:pointer;padding:10px 0;font-weight:700}.work>span{flex:1 1 200px;align-self:center}.brrow label{flex:1 1 180px}.pn{all:unset;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.pn:focus-visible{outline:3px solid var(--hot);outline-offset:3px}.pn:disabled{cursor:default;text-decoration:none}.zh{width:100%;justify-content:space-between}.zh h2{margin:0}.loose{padding:0}.away{grid-column:1/-1;background:var(--bg);border:2.5px solid var(--line);padding:10px 12px}.tok small{font-size:12px}.tok{touch-action:none;user-select:none;-webkit-user-select:none}.tok *{pointer-events:none}.tok:not(.dead){cursor:grab}.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;margin:0;filter:drop-shadow(0 6px 8px #0005)}.lift{opacity:.3}[data-p].drop{outline:4px solid var(--hot);outline-offset:-2px}.zone .zone{padding:10px;border-width:2px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;width:100%}.place .more{position:absolute;top:0;right:2px}
 .where{display:grid;gap:6px}.grp{width:100%;display:grid;gap:6px;justify-items:start}.kids{display:flex;flex-wrap:wrap;gap:6px;margin-left:12px;padding-left:12px;border-left:2.5px solid var(--line)}.where button{min-height:40px;padding:0 12px}.where button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .place h3{position:relative;align-self:start;background:var(--ink);color:var(--bg);padding:4px 10px;font-size:17px}
 .toks{position:relative;display:flex;flex-wrap:wrap;gap:2px;padding:12px 6px 0;align-items:end}
@@ -110,6 +110,7 @@ dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
 <body data-slot="0">
 <header>
   <h1 id="title">캐릭터 시뮬레이터</h1>
+  <button class="txt" id="ren" data-a="wren" hidden>이름 변경</button>
   <nav role="tablist" id="tabs" hidden>
     <button role="tab" data-a="tab" data-v="stage">무대</button>
     <button role="tab" data-a="tab" data-v="char">인물</button>
@@ -117,7 +118,7 @@ dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
   </nav>
   <span id="save" role="status"></span>
   <button class="txt" id="bak" data-a="bak" hidden>백업</button>
-  <button class="txt" id="fresh" data-a="fresh" hidden>새 작품</button>
+  <button class="txt" id="works" data-a="works" hidden>작품 목록</button>
 </header>
 <div id="msg" role="alert" hidden><span></span><button data-a="hidemsg">닫기</button></div>
 <main>
@@ -368,22 +369,38 @@ const later=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Erro
 /* 문서 하나는 256KB까지라서 긴 내용은 조각으로 나눈다. 새 조각을 모두 쓴 뒤에야 머리 문서가 새 조각을 가리키므로 중간에 끊겨도 이전 내용이 남는다 */
 const CUT=180000,bytes=s=>new TextEncoder().encode(JSON.stringify(s)).length;
 function pieces(v){if(bytes(v)<=CUT)return[v];const out=[];for(let i=0;i<v.length;){let n=Math.min(50000,v.length-i);while(n>1&&bytes(v.slice(i,i+n))>CUT)n>>=1;const c=v.charCodeAt(i+n-1);if(n>1&&c>=0xD800&&c<0xDC00)n--;out.push(v.slice(i,i+n));i+=n}return out}
-function cloud(db,uid){const p='data/users/'+uid+'/',slot=new Map(),me=Math.random().toString(36).slice(2);let rev=0;
+function cloud(db,uid){const p='data/users/'+uid+'/',slot=new Map(),me=Math.random().toString(36).slice(2),revs=new Map(),isM=k=>k==='main'||k.endsWith('-main');
  const read=async k=>{let s;for(let i=0;i<4;i++){s=await db.doc(p+k).get();if(!s.metadata?.fromCache)return s;await nap(600)}if(!s.exists)throw new Error('cache');return s};
- const st={get:async k=>{const s=await read(k);if(!s.exists)return null;const d=s.data();if(k==='main')rev=d.rev||0;slot.set(k,d.slot||null);if(typeof d.json==='string')return d.json;
+ const st={get:async k=>{const s=await read(k);if(!s.exists)return null;const d=s.data();if(isM(k))revs.set(k,d.rev||0);slot.set(k,d.slot||null);if(typeof d.json==='string')return d.json;
    if(!d.parts)throw new Error('shape');const a=await Promise.all(Array.from({length:d.parts},(_,i)=>read(`${k}~${d.slot}~${i}`))),v=a.map(x=>x.exists?x.data().part:'').join('');if(v.length!==d.len)throw new Error('parts');return v},
-  set:async(k,v)=>{const c=pieces(v),x=k==='main'?{rev:rev+1,by:me}:{};if(c.length===1){await db.doc(p+k).set({json:v,...x})}else{if(!slot.has(k)){const s=await read(k);slot.set(k,s.exists?s.data().slot||null:null)}
-    const s=slot.get(k)==='a'?'b':'a';for(let i=0;i<c.length;i++)await db.doc(`${p}${k}~${s}~${i}`).set({part:c[i]});await db.doc(p+k).set({parts:c.length,slot:s,len:v.length,...x});slot.set(k,s)}if(k==='main')rev++},
+  set:async(k,v)=>{const c=pieces(v),x=isM(k)?{rev:(revs.get(k)||0)+1,by:me}:{};if(c.length===1){await db.doc(p+k).set({json:v,...x})}else{if(!slot.has(k)){const s=await read(k);slot.set(k,s.exists?s.data().slot||null:null)}
+    const s=slot.get(k)==='a'?'b':'a';for(let i=0;i<c.length;i++)await db.doc(`${p}${k}~${s}~${i}`).set({part:c[i]});await db.doc(p+k).set({parts:c.length,slot:s,len:v.length,...x});slot.set(k,s)}if(isM(k))revs.set(k,x.rev)},
   del:async k=>{const s=await read(k);if(!s.exists)return;const n=s.data().parts||0;await db.doc(p+k).delete();for(const q of ['a','b'])for(let i=0;i<n;i++)await db.doc(`${p}${k}~${q}~${i}`).delete();slot.delete(k)},
   /* 다른 창이나 기기가 그사이에 저장했으면 false */
-  mine:async()=>{const s=await read('main');if(!s.exists)return true;const d=s.data();if((d.rev||0)===rev)return true;if(d.by===me){rev=d.rev;return true}return false}};return st}
+  mine:async k=>{const s=await read(k);if(!s.exists)return true;const d=s.data();if((d.rev||0)===(revs.get(k)||0))return true;if(d.by===me){revs.set(k,d.rev);return true}return false}};return st}
+/* 작품마다 앞머리를 붙여 따로 저장한다. 처음부터 있던 작품은 앞머리가 없다 */
+let base=null,pre='',hasOld=false,W={list:[]},iq=Promise.resolve(),idxLate=false;
+const view=p=>({local:base.local,get:k=>base.get(p+k),set:(k,v)=>base.set(p+k,v),del:base.del&&(k=>base.del(p+k)),mine:base.mine&&(()=>base.mine(p+'main'))});
+const readIdx=async()=>{const t=await later(base.get('works'),30000);return t?JSON.parse(t):{list:hasOld?[{p:'',title:'내 작품',at:0}]:[]}};
+function setIdx(fn){const job=async()=>{const w=await readIdx();fn(w);await later(base.set('works',JSON.stringify(w)),30000);W=w};const q=iq.then(job);iq=q.catch(()=>{});return q}
+/* 지금 작품의 이름과 요약을 목록에 맞춘다 */
+async function syncIdx(){if(!M||frozen)return;const p=pre,m=M,e={p,title:m.title,at:Date.now(),n:m.chars.filter(c=>!c.gone).length,f:m.chars.reduce((s,c)=>s+c.facts.length,m.world.facts.length)};
+ try{await setIdx(w=>{const i=w.list.findIndex(x=>x.p===p);if(i>=0)w.list[i]={...w.list[i],...e};else w.list.push(e);const z=w.list.find(x=>x.p===p);delete z.del;delete z.ren;w.cur=p});idxLate=false}catch(x){idxLate=true;throw x}}
+const settled=async()=>{const t=Date.now();while(saving||dirty.size){if(frozen||Date.now()-t>25000)throw new Error('save');if(!saving)flush();await nap(60)}};
+/* 다른 작품으로 가기 전에 하던 일을 끝내고 모두 저장한다 */
+async function leave(){if(frozen)throw new Error('frozen');stop();while(busy||teaching||scanning)await nap(80);clearTimeout(dt);if(M){saveM();saveB()}await settled();await bq}
+function reset(){for(const k in snaps)delete snaps[k];answers={};sel=null;shown=null;scanned=false;savedAt=0;fresh.clear();note('')}
+let moving=false;
+async function openWork(p){if(moving)return;moving=true;try{await leave();const s=view(p),t=await later(s.get('main'),40000);if(!t)throw new Error('none');const m=JSON.parse(t),bt=await later(s.get(m.cur),30000);if(!bt)throw new Error('branch');await settled();
+  const e=W.list.find(x=>x.p===p),b=JSON.parse(bt);store=s;pre=p;reset();M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null;if(e?.ren&&e.title){M.title=e.title;saveM()}tab='stage';draw();syncIdx().catch(()=>{})}finally{moving=false}}
+async function newWork(make){if(moving)return;moving=true;const was=[store,pre,M,B];try{await leave();const p='w'+Date.now().toString(36)+'-';store=view(p);pre=p;reset();try{make()}catch(e){[store,pre,M,B]=was;dirty.clear();throw e}saveM();saveB();draw();idxLate=true;await settled();await syncIdx()}finally{moving=false}}
 function put(k,v){if(frozen)return ice();dirty.set(k,JSON.stringify(v));flush()}
 function mark(t,bad){$('save').textContent=t;$('save').classList.toggle('bad',!!bad)}
 async function flush(){if(saving||!store||frozen||!dirty.size)return;saving=true;clearTimeout(rt);mark('저장 중');let ok=true;
  try{if(store.mine&&!await later(store.mine(),20000)){saving=false;frozen=true;await freeze();return}
   while(dirty.size){const k=[...dirty.keys()].find(x=>x!=='main')||'main',v=dirty.get(k);dirty.delete(k);try{await later(store.set(k,v),60000)}catch(e){if(!dirty.has(k))dirty.set(k,v);throw e}}
  }catch(e){ok=false}
- saving=false;if(ok){retry=0;savedAt=Date.now();mark(store.local?'이 브라우저에 저장됨':'저장됨')}else{mark('아직 저장하지 못했어요. 창을 닫지 마세요. 자동으로 다시 시도합니다.',true);rt=setTimeout(flush,Math.min(60000,3000*2**retry++))}}
+ saving=false;if(ok){if(idxLate){idxLate=false;syncIdx().catch(()=>{})}retry=0;savedAt=Date.now();mark(store.local?'이 브라우저에 저장됨':'저장됨')}else{mark('아직 저장하지 못했어요. 창을 닫지 마세요. 자동으로 다시 시도합니다.',true);rt=setTimeout(flush,Math.min(60000,3000*2**retry++))}}
 /* 다른 창이 더 새로운 내용을 저장했을 때: 덮어쓰지 않고 여기 내용을 백업에 남긴다 */
 let iceOk=false;
 async function freeze(){mark('이 창에서는 저장이 멈췄어요',true);stop();try{await backup('다른 창과 겹쳤을 때 이 창의 내용',true);iceOk=true}catch(e){}ice()}
@@ -392,23 +409,34 @@ const saveM=()=>put('main',M),saveB=()=>{put(B.id,B);put('main',M)};
 
 /* ---------- 백업 ---------- */
 const AUTO=12;let bq=Promise.resolve();
-async function pack(){const w=M,cur=B,m=JSON.stringify(M),b=JSON.stringify(B),all=[];for(const x of w.branches)if(x.id!==cur.id){const t=await store.get(x.id).catch(()=>null);if(t)all.push(JSON.parse(t))}return{app:'character-simulator',v:1,at:Date.now(),M:JSON.parse(m),B:[JSON.parse(b),...all]}}
-const bakList=async()=>JSON.parse(await later(store.get('baks'),20000)||'[]');
+async function pack(full=false,st=store){const w=M,cur=B,m=JSON.stringify(M),b=JSON.stringify(B),all=[];for(const x of w.branches)if(x.id!==cur.id){const t=await st.get(x.id).catch(()=>null);if(t)all.push(JSON.parse(t))}const d={app:'character-simulator',v:1,at:Date.now(),M:JSON.parse(m),B:[JSON.parse(b),...all]};
+ if(full){d.S={};for(const id of new Set(d.B.flatMap(x=>x.snaps.map(s=>s.id)))){const t=await st.get(id).catch(()=>null);if(t)d.S[id]=JSON.parse(t)}}return d}
+const bakList=async(st=store)=>JSON.parse(await later(st.get('baks'),20000)||'[]');
 /* keep가 참이면 자동으로 지우지 않는다 */
-function backup(why,keep=false){const job=async()=>{if(!M||!store||store.local)return;const d=await pack(),k='bk'+d.at,l=await bakList();await later(store.set(k,JSON.stringify(d)),60000);
-  l.push({k,at:d.at,why,keep,title:M.title,n:d.M.chars.filter(c=>!c.gone).length,f:d.M.chars.reduce((s,c)=>s+c.facts.length,d.M.world.facts.length)});
-  const auto=l.filter(x=>!x.keep),old=auto.slice(0,Math.max(0,auto.length-AUTO));await later(store.set('baks',JSON.stringify(l.filter(x=>!old.includes(x)))),30000);for(const x of old)await store.del(x.k).catch(()=>{})};
+function backup(why,keep=false){const job=async()=>{const st=store;if(!M||!st||st.local)return;const title=M.title,d=await pack(false,st),k='bk'+d.at,l=await bakList(st);await later(st.set(k,JSON.stringify(d)),60000);
+  l.push({k,at:d.at,why,keep,title,n:d.M.chars.filter(c=>!c.gone).length,f:d.M.chars.reduce((s,c)=>s+c.facts.length,d.M.world.facts.length)});
+  const auto=l.filter(x=>!x.keep),old=auto.slice(0,Math.max(0,auto.length-AUTO));await later(st.set('baks',JSON.stringify(l.filter(x=>!old.includes(x)))),30000);for(const x of old)await st.del(x.k).catch(()=>{})};
  const p=bq.then(job);bq=p.catch(()=>{});return p}
 async function autoBackup(){if(!M||!store||store.local||frozen)return;try{const l=await bakList(),a=l.filter(x=>!x.keep).pop();if(!a||Date.now()-a.at>6*36e5)await backup('자동')}catch(e){}}
+const okSt=s=>Array.isArray(s?.cast)&&s.cast.every(c=>okId(c.id))&&Array.isArray(s.know)&&Array.isArray(s.rel)&&Array.isArray(s.later);
 const okId=x=>typeof x==='string'&&/^[a-z]+\d+$/.test(x);
 function checkPack(d){const A=Array.isArray,m=d?.M,bs=d?.B;if(d?.app!=='character-simulator'||!m||!A(bs)||!bs.length||typeof m.title!=='string'||!A(m.world?.facts)||!A(m.world.chat)||!A(m.chars)||!A(m.branches))return false;
- return m.world.facts.every(f=>okId(f.id))&&m.chars.every(c=>okId(c.id)&&typeof c.name==='string'&&A(c.facts)&&c.facts.every(f=>okId(f.id))&&A(c.chat))&&m.branches.every(b=>okId(b.id))&&bs.every(b=>okId(b.id)&&A(b.events)&&b.events.every(e=>okId(e.id))&&A(b.snaps)&&b.snaps.every(s=>okId(s.id))&&A(b.asks)&&A(b.st?.cast)&&b.st.cast.every(c=>okId(c.id))&&A(b.st.know)&&A(b.st.rel)&&A(b.st.later))}
+ return m.world.facts.every(f=>okId(f.id))&&m.chars.every(c=>okId(c.id)&&typeof c.name==='string'&&A(c.facts)&&c.facts.every(f=>okId(f.id))&&A(c.chat))&&m.branches.every(b=>okId(b.id))&&bs.every(b=>okId(b.id)&&A(b.events)&&b.events.every(e=>okId(e.id))&&A(b.snaps)&&b.snaps.every(s=>okId(s.id))&&A(b.asks)&&okSt(b.st))&&(!d.S||typeof d.S==='object'&&Object.entries(d.S).every(([k,s])=>okId(k)&&okSt(s)))}
 /* 백업을 연다. 지금 내용은 먼저 백업에 남긴다 */
-async function openPack(d){if(!checkPack(d))throw new Error('shape');stop();while(busy||teaching||scanning)await nap(80);if(M)await backup('다른 백업을 열기 전',true);const n=Math.max(M?.n||0,lastN,d.M.n||0,...d.B.map(b=>b.n||0));
+async function openPack(d){if(!checkPack(d))throw new Error('shape');stop();while(busy||teaching||scanning)await nap(80);if(M)await backup('다른 백업을 열기 전',true);adopt(d);syncIdx().catch(()=>{})}
+/* 파일은 언제나 새 작품으로 연다 */
+const openFile=d=>{if(!checkPack(d))throw new Error('shape');return newWork(()=>{M=null;for(const b of d.B)b.snaps=b.snaps.filter(s=>d.S?.[s.id]);adopt(d);for(const k in d.S||{})dirty.set(k,JSON.stringify(d.S[k]))})};
+function adopt(d){const n=Math.max(M?.n||0,lastN,d.M.n||0,...d.B.map(b=>b.n||0));
  const m=d.M,bs=d.B;m.branches=m.branches.filter(x=>bs.some(b=>b.id===x.id));if(!m.branches.length)throw new Error('shape');for(const k in snaps)delete snaps[k];M=m;M.n=n+1;B=bs.find(b=>b.id===m.cur)||bs.find(b=>b.id===m.branches[0].id);M.cur=B.id;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null;
  answers={};sel=null;shown=null;tab='char';A.close();bs.forEach(b=>dirty.set(b.id,JSON.stringify(b)));saveM();draw()}
+const wMsg=t=>{if($('wm'))$('wm').textContent=t;else note(t)};
+const wErr=e=>{const m=$('wm');if(m)delete m.dataset.go;wMsg(frozen?'다른 창에서 더 새로운 내용이 저장됐어요. 새로고침한 뒤 다시 해주세요.':'하지 못했어요. 작품은 모두 그대로 있어요. 잠시 뒤 다시 눌러주세요.')};
+async function worksDlg(say='',trash=false){const when=t=>new Date(t).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}),body=x=>dlg(`<div class="g"><h2>${trash?'지운 작품':'작품 목록'}</h2>${x}<p id="wm" class="soft" role="status">${esc(say)}</p><div class="row">${trash?'<button data-a="works">작품 목록으로</button>':'<button class="go" data-a="wnew">새 작품 만들기</button>'}${shut}${!trash&&W.list.some(x=>x.del)?'<button class="txt" data-a="wtrash">지운 작품</button>':''}</div></div>`);
+ if(!base)return;body('<p class="soft">불러오는 중</p>');try{await iq;W=await readIdx()}catch(e){if($('wm'))body('<p class="soft">목록을 불러오지 못했어요. 작품은 그대로 있으니 잠시 뒤 다시 열어주세요.</p>');return}if(!$('wm'))return;
+ const now=x=>x.p===pre&&M,l=W.list.filter(x=>!!x.del===trash).sort((a,b)=>(now(b)?1:0)-(now(a)?1:0)||b.at-a.at);
+ body(l.length?`<dl>${l.map(x=>{const c=now(x),t=c?M.title:x.title,n=c?live().length:x.n,v='_'+esc(x.p);return`<dd class="brrow work"><span><b>${esc(t)}</b>${c?' <span class="tag">지금 보는 작품</span>':''}<br><span class="soft">${n===undefined?'':`인물 ${+n}명`}${x.at&&!c?`, ${esc(when(x.at))}에 열었음`:''}</span></span>${trash?`<button data-a="wback" data-v="${v}">되살리기</button>`:`${c?'':`<button class="go" data-a="wopen" data-v="${v}">들어가기</button>`}<button data-a="wren" data-v="${v}">이름 변경</button><button data-a="wdel" data-v="${v}">삭제</button>`}</dd>`}).join('')}</dl>`:`<p class="soft">${trash?'지운 작품이 없어요.':'아직 작품이 없어요.'}</p>`)}
 async function bakDlg(){let l=[];const when=t=>new Date(t).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}),body=(x,s='')=>dlg(`<div class="g"><h2>백업</h2><p>${M?(dirty.size||saving?'지금 저장하는 중이에요.':savedAt?`마지막 저장: ${when(savedAt)}`:'저장된 내용을 열었어요. 그 뒤로 바뀐 것은 없어요.'):'지금 열린 작품이 없어요.'}</p>
- <h3>내 컴퓨터에 파일로</h3><p class="soft">이 페이지가 지워져도 파일만 있으면 되살릴 수 있어요. 파일에는 작품 내용이 모두 들어 있으니 남에게 보내지 마세요.</p><div class="row">${M?'<button class="go" data-a="savefile">파일로 저장</button>':''}<label class="filebtn">파일에서 불러오기<input type="file" id="bakf" accept=".json,application/json"></label></div><p id="bakm" role="status">${esc(s)}</p>
+ <h3>내 컴퓨터에 파일로</h3><p class="soft">이 페이지가 지워져도 파일만 있으면 되살릴 수 있어요. 파일에는 작품 내용이 모두 들어 있으니 남에게 보내지 마세요.</p><div class="row">${M?'<button class="go" data-a="savefile">파일로 저장</button>':''}<label class="filebtn">파일을 새 작품으로 열기<input type="file" id="bakf" accept=".json,application/json"></label></div><p id="bakm" role="status">${esc(s)}</p>
  <h3>자동 백업</h3>${x}<div class="row">${shut}${M&&!store?.local?'<button data-a="baknow">지금 백업하기</button>':''}</div></div>`);
  if(store?.local)return body('<p class="soft">이 브라우저에 저장하는 동안에는 자동 백업이 없어요. 파일로 저장해 주세요.</p>');body('<p class="soft">불러오는 중</p>');
  try{l=await bakList()}catch(e){if($('bakm'))body('<p class="soft">백업 목록을 불러오지 못했어요. 잠시 뒤 다시 열어주세요.</p>');return}
@@ -481,7 +509,7 @@ function simPrompt(mode){const st=B.st,w=M.world.facts;
   const rl=st.rel.filter(r=>r.who===p.id).map(r=>`  ${nm(r.to)}에게: ${r.text}`).join('\n');
   const vo=c.facts.filter(f=>f.k==='voice'&&f.known!==false).map(f=>f.t).join(' / '),sd=B.events.filter(e=>e.who===p.id&&e.say&&!e.author).slice(-3).map(e=>`"${e.say}"`).join(' ');
   return `## ${c.id} ${c.name}${p.dead?' (사망)':''}${c.safe?' (죽지 않음 보호)':''}\n위치: ${p.place} / 감정: ${p.mood||'평온'} / 지금 목표: ${p.goal||'평소대로'}${Object.keys(axes(c)).length?`\n성격 지도: ${Object.keys(AXIS).filter(a=>axes(c)[a]).map(a=>howMuch(a,axes(c)[a].v)).join(', ')}`:''}${typeOf(c)?`\nMBTI: ${typeOf(c)}${c.mbti?'':' (대략 추정)'}`:''}\n말투: ${vo||'(배우지 않음. 성격과 신분에 맞게)'}${sd?`\n최근 대사: ${sd}`:''}\n설정:\n${own}\n아는 것:\n${kn}${rl?'\n변한 관계:\n'+rl:''}`}).join('\n\n');
- const evs=B.events.slice(-40).map(e=>`${e.id} ${at(e.day,e.slot)} @${e.place||'?'} ${e.who?nm(e.who):'사건'}: ${e.do}${e.say?` "${e.say}"`:''}${arr(e.tell).map(t=>` [전함 ${nm(e.who)}→${nm(t.to)}: ${t.text} (${TELL[t.kind]}${t.real?', 실제: '+t.real:''}${t.got?', '+t.got:', 믿을지 아직 정해지지 않음'})]`).join('')} [본 사람: ${(e.seen||[]).join(',')||'없음'}]`).join('\n')||'(아직 없음)';
+ const evs=B.events.slice(-40).map(e=>`${e.id} ${at(e.day,e.slot)} @${e.place||'?'} ${e.who?nm(e.who):'사건'}: ${e.far?`[떨어진 채로 ${arr(e.to).map(nm).join(', ')}에게 연락. 서로 다른 장소에 있음] `:''}${e.do}${e.say?` "${e.say}"`:''}${arr(e.tell).map(t=>` [전함 ${nm(e.who)}→${nm(t.to)}: ${t.text} (${TELL[t.kind]}${t.real?', 실제: '+t.real:''}${t.got?', '+t.got:', 믿을지 아직 정해지지 않음'})]`).join('')} [본 사람: ${(e.seen||[]).join(',')||'없음'}]`).join('\n')||'(아직 없음)';
  const due=st.later.filter(l=>l.day<st.day||(l.day===st.day&&l.slot<=st.slot)),lt=st.later.filter(l=>!due.includes(l));
  const last=B.events[B.events.length-1];
  const job=mode==='chain'?`작가가 방금 사건 ${B.run.src}을(를) 넣었습니다. 이 사건 자체는 이미 일어났으니 다시 쓰지 마세요. 이것을 목격했거나 전해 들은 인물부터 반응하고, 그 반응을 본 인물이 다시 반응하는 식으로 더 반응할 사람이 없을 때까지 이어 쓰세요(2~9개). 사건을 모르는 인물은 반응하지 않습니다. ${arr(ev(B.run.src)?.tell).some(t=>!t.got)?`이 사건에서 말을 전해 들은 인물(${ev(B.run.src).tell.filter(t=>!t.got).map(t=>t.to).join(', ')})은 각자 믿는지 판단해, 그 인물의 첫 event의 learn에 how:들음, from:${ev(B.run.src).who}로 반드시 기록하세요. 그 말을 또 남에게 옮길 수도 있습니다. `:''}지시받은 인물의 행동이 그 인물 설정과 크게 어긋나면 맨 먼저 off 줄을 한 번 쓰세요.${last&&last.id!==B.run.src?` 이미 ${last.id}까지 이어졌으니 그다음부터 쓰세요.`:''}`
@@ -509,7 +537,7 @@ function simPrompt(mode){const st=B.st,w=M.world.facts;
 # 세계
 ${w.map(f=>`${f.id} [${WK[f.k]||f.k}${f.known===false?' / 비공개: 인물들은 모름':' / 공개'}] ${f.name?f.name+': ':''}${f.t}`).join('\n')}
 쓸 수 있는 장소: ${roots().map(spots).join(', ')}${hidden().length?`\n작가가 무대에서 숨긴 장소: ${hidden().join(', ')}. 이곳에서는 사건을 쓰지 말고, 이곳과 그 안쪽에 있는 인물도 이번에는 쓰지 마세요.`:''}
-place에는 위에 있는 이름 하나만 그대로 쓰세요. 안쪽 장소가 있는 넓은 장소에서는 되도록 안쪽 장소 이름을 쓰고, 넓은 장소에 있던 인물은 움직일 때 알맞은 안쪽 장소로 옮기세요. 안쪽 장소가 다르면 서로 보거나 듣지 못합니다.
+place에는 위에 있는 이름 하나만 그대로 쓰세요. 안쪽 장소가 있는 넓은 장소에서는 되도록 안쪽 장소 이름을 쓰고, 넓은 장소에 있던 인물은 움직일 때 알맞은 안쪽 장소로 옮기세요. 안쪽 장소가 다르면 서로 보거나 듣지 못합니다. 단 전화, 문자, 편지처럼 떨어져서 연락하는 것은 이 세계에 그 수단이 있으면 됩니다. 이때는 far를 true로 쓰고, 말하는 쪽도 받는 쪽도 각자 있던 장소에 그대로 두세요. 전화를 받고 답하는 행동도 far:true이며 place는 자기가 있던 곳입니다. seen에는 말하는 사람 곁에 있는 인물만 넣습니다. 만나러 가려면 전화가 끝난 뒤 따로 이동하는 event를 쓰세요.
 
 # 인물
 ${cast}
@@ -528,7 +556,7 @@ ${job}
 # 출력
 한 줄에 JSON 객체 하나씩만 쓰세요. 다른 글, 코드 울타리, 줄바꿈된 JSON은 금지입니다. 문자열 안의 큰따옴표는 피하세요.
 {"type":"ask","q":"질문","yn":true,"about":"world 또는 인물id","place":"새 장소가 필요할 때 그 이름, 아니면 null","in":"새 장소가 넓은 장소 안에 있으면 그 넓은 장소 이름, 아니면 null"}
-{"type":"event","id":"n1","cause":"원인이 된 사건 id(e숫자 또는 n숫자) 또는 null","who":"인물id","place":"행동이 끝난 뒤의 장소","do":"행동","say":"대사 또는 빈 문자열","think":"속마음","why":"설정에 비춘 이유 한 구절","basis":["근거로 쓴 자료 id"],"to":["상대 인물id"],"seen":["목격한 인물id"],"big":false,"learn":[{"who":"인물id","text":"알게 된 내용","state":"의심|믿음|틀린 믿음","how":"목격|들음|증거|추리","from":"말한 인물id 또는 null","replaces":"대체할 k숫자 id 또는 null"}],"tell":[{"to":"들은 인물id","text":"전한 내용(들은 쪽이 알게 되는 그대로)","kind":"true|part|lie|wrong","of":["말한 인물이 근거로 삼은 자료 id"],"real":"true가 아니면 실제 사실, true면 null","got":"믿음|의심|안 믿음"}],"rel":[{"who":"인물id","to":"인물id","text":"바뀐 감정이나 신뢰"}],"mood":"행동 뒤 감정","goal":"지금 목표","dead":[]}
+{"type":"event","id":"n1","cause":"원인이 된 사건 id(e숫자 또는 n숫자) 또는 null","who":"인물id","place":"행동이 끝난 뒤의 장소","far":false,"do":"행동","say":"대사 또는 빈 문자열","think":"속마음","why":"설정에 비춘 이유 한 구절","basis":["근거로 쓴 자료 id"],"to":["상대 인물id"],"seen":["목격한 인물id"],"big":false,"learn":[{"who":"인물id","text":"알게 된 내용","state":"의심|믿음|틀린 믿음","how":"목격|들음|증거|추리","from":"말한 인물id 또는 null","replaces":"대체할 k숫자 id 또는 null"}],"tell":[{"to":"들은 인물id","text":"전한 내용(들은 쪽이 알게 되는 그대로)","kind":"true|part|lie|wrong","of":["말한 인물이 근거로 삼은 자료 id"],"real":"true가 아니면 실제 사실, true면 null","got":"믿음|의심|안 믿음"}],"rel":[{"who":"인물id","to":"인물id","text":"바뀐 감정이나 신뢰"}],"mood":"행동 뒤 감정","goal":"지금 목표","dead":[]}
 {"type":"later","day":${st.day},"slot":"아침|낮|밤","text":"그때 일어날 일"}
 {"type":"off","text":"이 인물답지 않은 점과, 그렇게 행동할 만한 이유 제안"}
 {"type":"end"}
@@ -628,8 +656,8 @@ function apply(o,map){const st=B.st,ids=a=>[...new Set(arr(a).map(String).filter
  if(o.big||dead.length)snap('큰 사건 직전');
  const id=nid('e');if(o.id)map[o.id]=id;const real=x=>map[x]||x;
  const basis=arr(o.basis).map(real).map(String),ok=allowed(o.who);
- if(liveP(o.place))p.place=o.place;
- const e={id,day:st.day,slot:st.slot,who:o.who,place:p.place,do:String(o.do),say:String(o.say||''),think:String(o.think||''),why:String(o.why||''),to:ids(o.to),seen:ids(o.seen).filter(i=>i!==o.who),big:!!(o.big||dead.length),cause:ev(real(o.cause))?real(o.cause):null,out:[]};
+ const far=o.far===true&&arr(o.to).concat(arr(o.tell).map(t=>t?.to)).some(i=>on(i)&&on(i).place!==p.place);if(!far&&liveP(o.place))p.place=o.place;
+ const e={id,day:st.day,slot:st.slot,who:o.who,place:p.place,do:String(o.do),say:String(o.say||''),think:String(o.think||''),why:String(o.why||''),to:ids(o.to),seen:ids(o.seen).filter(i=>i!==o.who),big:!!(o.big||dead.length),cause:ev(real(o.cause))?real(o.cause):null,out:[],...(far?{far:true}:{})};
  const tl=tells(arr(o.tell).map(t=>t&&{...t,of:arr(t.of).map(String).map(real),got:GOT.includes(t.got)?t.got:'의심'}),o.who);if(tl.length){e.tell=tl;e.to=[...new Set([...e.to,...tl.map(t=>t.to)])];arr(o.tell).forEach(t=>{if(t&&t.kind!=='lie')arr(t.of).forEach(b=>basis.push(real(String(b))))})}
  const known=new Set([...M.world.facts.map(f=>f.id),...M.chars.flatMap(c=>c.facts.map(f=>f.id)),...st.know.map(k=>k.id),...B.events.map(x=>x.id)]);
  e.leak=basis.some(b=>known.has(b)&&!ok.has(b));
@@ -728,13 +756,13 @@ function follow(){if(!M?.ren||!B?.st)return;const ps=places();for(const c of B.s
 function moved(a,b){if(a.k==='place'&&b.name&&a.name!==b.name){(M.ren||=[]).push([a.name,b.name]);B.st.cast.forEach(p=>{if(p.place===a.name)p.place=b.name});kidsOf(a.name).forEach(n=>placeF(n).in=b.name);if(B.focus)B.focus=B.focus.map(p=>p===a.name?b.name:p)}}
 
 /* ---------- 화면 ---------- */
-function draw(){const h=!M;$('hello').hidden=!h;$('tabs').hidden=$('fresh').hidden=h;$('title').textContent=M?M.title:'캐릭터 시뮬레이터';
+function draw(){const h=!M;$('hello').hidden=!h;$('tabs').hidden=$('ren').hidden=h;$('title').textContent=M?M.title:'캐릭터 시뮬레이터';
  $('stage').hidden=h||tab!=='stage';$('teach').hidden=h||tab==='stage';if(h)return;clean();
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===tab));
  document.body.dataset.slot=B.st.slot;tab==='stage'?drawStage():drawTeach()}
 const nameOf=e=>e.who?esc(nm(e.who)):'사건';
 const evHTML=(e,full=true)=>`<div class="ev ${e.author?'author':''} ${fresh.has(e.id)?'new':''}" id="${e.id}">${e.who&&char(e.who)?face(char(e.who)):'<svg viewBox="0 0 64 76" aria-hidden="true"><path d="M36 6L12 44h16l-6 28 30-40H34z" fill="var(--hot)"/></svg>'}<div>
- <span class="n">${nameOf(e)}</span> <span class="soft">${esc(e.place?pname(e.place):'')}</span>${e.author?'<span class="tag">작가가 넣음</span>':''}${e.big?'<span class="tag">큰 사건</span>':''}${e.pin?'<span class="tag no">고정</span>':''}${e.leak?'<span class="tag no" title="이 인물이 모르는 정보를 근거로 썼을 수 있어요">아는 것 확인 필요</span>':''}
+ <span class="n">${nameOf(e)}</span> <span class="soft">${esc(e.place?pname(e.place):'')}${e.far?`, ${esc(arr(e.to).map(nm).join(', '))}에게 연락`:''}</span>${e.author?'<span class="tag">작가가 넣음</span>':''}${e.big?'<span class="tag">큰 사건</span>':''}${e.pin?'<span class="tag no">고정</span>':''}${e.leak?'<span class="tag no" title="이 인물이 모르는 정보를 근거로 썼을 수 있어요">아는 것 확인 필요</span>':''}
  <p>${esc(e.do)}</p>${e.say?`<div class="say">${esc(e.say)}</div>`:''}${e.think?`<p class="think">${esc(e.think)}</p>`:''}
  ${e.off?`<p class="think" style="color:var(--hot)">${esc('이 인물답지 않아요. '+e.off)}</p>`:''}
  ${e.tell?.length?`<ul class="tell">${e.tell.map(t=>`<li><b>${esc(nm(e.who))} → ${esc(nm(t.to))}</b> ${esc(t.text)} <span class="tag ${t.kind==='lie'?'':'no'}">${TELL[t.kind]}</span>${t.got?`<span class="tag no">${t.got}</span>`:''}${t.real?`<br><span class="soft">실제: ${esc(t.real)}</span>`:''}</li>`).join('')}</ul>`:''}
@@ -783,13 +811,15 @@ const persHTML=o=>{const p=axes(o),n=Object.keys(AXIS).length-blank5(o).length,g
 function persDraw(f){$('pers').innerHTML=persHTML(cur());if(f)document.querySelector(`#pers [data-f="${f}"]`)?.focus({preventScroll:true})}
 function dlg(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
 const shut='<button type="button" data-a="close">닫기</button>',opt=(a,s)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(t)}</option>`).join('');
+const FAR=/전화|통화|문자|메시지|메세지|카톡|톡을|톡으로|연락|편지|영상통화|디엠|DM|무전|이메일|메일/i;
+const wayPick=n=>`<label>어떻게 닿나요<select id="${n}">${opt([['go','직접 가서 만나기'],['far','떨어진 채로 연락하기 (전화, 편지 등)']],'go')}</select></label>`;
 const others=id=>B.st.cast.filter(c=>c.id!==id&&!c.dead).map(c=>[c.id,`${nm(c.id)} (${c.place})`]);
-function person(id){const p=on(id),c=char(id),kn=B.st.know.filter(k=>k.who===id),rl=B.st.rel.filter(r=>r.who===id),ot=others(id);
+function person(id){const p=on(id),c=char(id),kn=B.st.know.filter(k=>k.who===id),last=B.events.findLast(e=>e.who===id),ot=others(id);
  dlg(`<div class="g"><div class="row"><span style="width:64px">${face(c)}</span><div><h2>${esc(c.name)}</h2><p class="soft">${esc(c.facts.find(f=>f.k==='role')?.t||'')}</p></div></div>
+ <dl><dt>감정</dt><dd>${esc(p.mood||'평온')}</dd><dt>지금 목표</dt><dd>${esc(p.goal||'평소대로')}</dd>${last?`<dt>방금 한 일</dt><dd>${esc(last.do)}${last.think?`<br><span class="soft">속마음: ${esc(last.think)}</span>`:''}</dd>`:''}</dl>
  ${p.dead||busy?'':`<label>지금 있는 곳<select id="goto" data-v="${id}">${places().includes(p.place)?'':opt([[p.place,p.place]])}${placeOpt(p.place)}</select></label>`}
- ${p.dead?'<p>이 분기에서 사망했습니다.</p>':`<form id="act" data-v="${id}"><h3>행동시키기</h3>${ot.length?`<label>누구에게<select id="actto"><option value="">상대 없음</option>${opt(ot)}</select></label>`:''}<label>무엇을 하나요<textarea id="actt" required placeholder="예: 목격한 것을 조용히 알린다"></textarea></label><button class="go">실행하고 반응 보기</button></form>${ot.length?`<form id="tellf" data-v="${id}"><h3>정보 전하기</h3><div><b>누구에게</b><div class="row">${ot.map(([v,t])=>`<label class="ck"><input type="checkbox" name="to" value="${v}">${esc(t)}</label>`).join('')}</div></div><label>아는 것에서 고르기<select id="tellk"><option value="">직접 쓰기</option>${opt([...c.facts.filter(f=>f.known!==false).map(f=>[f.id,f.t]),...kn.filter(k=>!k.own).map(k=>[k.id,k.text])])}</select></label><label>어떻게<select id="tellm">${opt([['true','사실대로 말하기'],['part','일부만 말하기'],['lie','거짓말하기']],'true')}</select></label><label>전할 말<textarea id="tellt" required placeholder="예: 탕약은 내의원에서 바뀌었다"></textarea></label><label id="tellrl" hidden>실제로는 (전해 듣는 인물은 몰라요)<textarea id="tellr"></textarea></label><button class="go">전하고 반응 보기</button></form>`:''}`}
- <dl><dt>감정</dt><dd>${esc(p.mood||'평온')}</dd><dt>지금 목표</dt><dd>${esc(p.goal||'평소대로')}</dd><dt>관계</dt>${[...c.facts.filter(f=>f.k==='rel').map(f=>f.t),...rl.map(r=>`${nm(r.to)}: ${r.text}`)].map(t=>`<dd>${esc(t)}</dd>`).join('')||'<dd class="soft">아직 없음</dd>'}
- <dt>아는 것</dt>${kn.map(k=>`<dd class="fact"><span>${esc(k.text)}<br><span class="soft">${esc(k.at)}, ${esc(k.how)}${k.from?' ('+esc(nm(k.from))+')':''}</span>${k.fake?`<br><span class="soft">사실이 아니에요.${k.real?' 실제: '+esc(k.real):''}</span>`:k.part?`<br><span class="soft">일부만 들었어요.${k.real?' 실제: '+esc(k.real):''}</span>`:''}</span><span class="tag no">${esc(k.state)}</span></dd>`).join('')||'<dd class="soft">시작 설정 외에 새로 알게 된 것이 없어요.</dd>'}</dl>
+ ${p.dead?'<p>이 분기에서 사망했습니다.</p>':`<form id="act" data-v="${id}"><h3>행동시키기</h3>${ot.length?`<label>누구에게<select id="actto"><option value="">상대 없음</option>${opt(ot)}</select></label><div id="actwb" hidden>${wayPick('actw')}</div>`:''}<label>무엇을 하나요<textarea id="actt" required placeholder="예: 목격한 것을 조용히 알린다"></textarea></label><button class="go">실행하고 반응 보기</button></form>${ot.length?`<details><summary>거짓말하거나 일부만 말하게 하기</summary><p class="soft">누가 무엇을 사실로 믿게 되는지 정확히 기록돼요. 그냥 말을 걸게 하려면 위의 행동시키기로 충분해요.</p><form id="tellf" data-v="${id}"><div><b>누구에게</b><div class="row">${ot.map(([v,t])=>`<label class="ck"><input type="checkbox" name="to" value="${v}">${esc(t)}</label>`).join('')}</div></div>${wayPick('tellw')}<label>아는 것에서 고르기<select id="tellk"><option value="">직접 쓰기</option>${opt([...c.facts.filter(f=>f.known!==false).map(f=>[f.id,f.t]),...kn.filter(k=>!k.own).map(k=>[k.id,k.text])])}</select></label><label>말하는 방식<select id="tellm">${opt([['true','사실대로 말하기'],['part','일부만 말하기'],['lie','거짓말하기']],'true')}</select></label><label>전할 말<textarea id="tellt" required placeholder="예: 탕약은 내의원에서 바뀌었다"></textarea></label><label id="tellrl" hidden>실제로는 (전해 듣는 인물은 몰라요)<textarea id="tellr"></textarea></label><button class="go">전하고 반응 보기</button></form></details>`:''}`}
+ <dl> <dt>새로 알게 된 것</dt>${kn.map(k=>`<dd class="fact"><span>${esc(k.text)}<br><span class="soft">${esc(k.at)}, ${esc(k.how)}${k.from?' ('+esc(nm(k.from))+')':''}</span>${k.fake?`<br><span class="soft">사실이 아니에요.${k.real?' 실제: '+esc(k.real):''}</span>`:k.part?`<br><span class="soft">일부만 들었어요.${k.real?' 실제: '+esc(k.real):''}</span>`:''}</span><span class="tag no">${esc(k.state)}</span></dd>`).join('')||'<dd class="soft">시작 설정 외에 새로 알게 된 것이 없어요.</dd>'}</dl>
  <div class="row"><button data-a="more" data-v="${id}">더 가르치기</button>${shut}</div></div>`)}
 function varDlg(){const ps=places();dlg(`<form id="varf"><h2>변수 넣기</h2><label>무슨 일이 일어나나요<textarea id="vart" required placeholder="예: 북문에서 재상의 인장이 찍힌 편지가 발견된다"></textarea></label><label>어디서<select id="varp">${placeOpt(focus()[0])}</select></label><div><b>누가 알게 되나요</b><div id="varw"></div></div><p class="soft">특정 인물에게 행동을 시키려면 무대에서 그 인물을 누르세요. 새 인물은 인물 탭에서 올릴 수 있어요.</p><div class="row"><button class="go">넣고 반응 보기</button>${shut}</div></form>`);varWho()}
 function varWho(){const p=$('varp').value;$('varw').innerHTML=B.st.cast.filter(c=>!c.dead).map(c=>`<label class="ck"><input type="checkbox" value="${c.id}" ${c.place===p?'checked':''}>${esc(nm(c.id))} <span class="soft">${esc(c.place)}</span></label>`).join('')}
@@ -800,14 +830,19 @@ async function cmp(a,b){const get=async i=>i===B.id?B:load(i);let x,y;try{[x,y]=
 /* ---------- 조작 ---------- */
 const A={
  tab(v){tab=v;draw()},hidemsg(){note('')},close(){$('dlg').close();$('dcmp').close()},
- ex(){example();saveM();saveB();draw()},own(){blank();tab='world';saveM();saveB();draw();$('sayt').focus()},
+ ex(){newWork(()=>{example();tab='stage'}).catch(wErr)},own(){A.wnew()},
  bak(){bakDlg()},async baknow(){bakMsg('백업하는 중이에요.');try{await backup('직접 백업',true);await bakDlg();bakMsg('백업했어요.')}catch(e){bakMsg('백업하지 못했어요. 잠시 뒤 다시 눌러주세요.')}},
  async bakopen(k){bakMsg('여는 중이에요.');try{const t=await later(store.get(k),30000);if(!t)throw 0;await openPack(JSON.parse(t));note('백업을 열었어요. 바로 전 내용도 백업에 남아 있어요.')}catch(e){bakMsg('열지 못했어요. 지금 작품은 그대로 있어요.')}},
- async savefile(){bakMsg('파일을 만드는 중이에요.');try{const d=await window.claude.use('downloads');if(!d)throw{code:'unavailable'};const t=new Date(),z=n=>String(n).padStart(2,'0');await d.save({filename:`${M.title.replace(/[\\/:*?"<>|]/g,' ').trim()||'작품'} 백업 ${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}.json`,data:JSON.stringify(await pack())});bakMsg('파일로 저장했어요.')}catch(e){bakMsg(e?.code==='declined'?'저장을 취소했어요.':'여기서는 파일로 저장할 수 없어요. 컴퓨터 브라우저에서 열어 다시 해보세요.')}},
+ async savefile(){bakMsg('파일을 만드는 중이에요.');try{const d=await window.claude.use('downloads');if(!d)throw{code:'unavailable'};const t=new Date(),z=n=>String(n).padStart(2,'0');await d.save({filename:`${M.title.replace(/[\\/:*?"<>|]/g,' ').trim()||'작품'} 백업 ${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}.json`,data:JSON.stringify(await pack(true))});bakMsg('파일로 저장했어요.')}catch(e){bakMsg(e?.code==='declined'?'저장을 취소했어요.':'여기서는 파일로 저장할 수 없어요. 컴퓨터 브라우저에서 열어 다시 해보세요.')}},
  focus(v){if(busy)return;let f=focus();if(!v)f=[];else if(!outer(v))f=[v];else if(f.includes(v)){f=f.filter(x=>x!==v);if(!f.length)f=[rootOf(v)]}else{f=f.filter(x=>!ups(v).includes(x)&&!ups(x).includes(v));f.push(v)}B.focus=f;saveB();drawStage();[...document.querySelectorAll('[data-a=focus]')].find(b=>b.dataset.v===v)?.focus()},
  subnew(v){dlg(`<form id="subf" data-v="${esc(v)}"><h2>${esc(v)} 안쪽 장소 추가</h2><label>장소 이름<input id="subn" required maxlength="20" autocomplete="off" placeholder="예: 광장, 여관, 뒷골목"></label><label>어떤 곳인가요 (선택)<textarea id="subt" placeholder="예: 밤마다 상인들이 모이는 곳"></textarea></label><p id="subm" class="soft" role="status">한 곳씩 추가할 수 있어요.</p><div class="row"><button class="go">추가</button>${shut}</div></form>`);$('subn').focus()},
- fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 백업에 남겨두고 새로 시작해요. 백업에서 언제든 다시 열 수 있어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
- wipe(){stop();A.close();const go=async()=>{if(busy||teaching||scanning)return setTimeout(go,80);if(store?.local){note('이 브라우저에 저장하는 동안에는 자동 백업이 없어요. 먼저 백업에서 파일로 저장해 주세요.');return}try{await backup('새 작품을 시작하기 전',true)}catch(e){note('지금 작품을 백업하지 못해서 새로 시작하지 않았어요. 잠시 뒤 다시 눌러주세요.');return}lastN=M.n+1;M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
+ works(){worksDlg()},wtrash(){worksDlg('',true)},
+ wnew(){dlg(`<form id="wnf"><h2>새 작품 만들기</h2><label>작품 이름<input id="wnn" maxlength="40" autocomplete="off" placeholder="예: 별섬" required></label><p class="soft">지금 작품은 작품 목록에 그대로 남아요.</p><div class="row"><button class="go">만들기</button>${shut}</div><p id="wm" class="soft" role="status"></p></form>`);$('wnn').focus()},
+ wren(v){const p=v===undefined?pre:v.slice(1),e=W.list.find(x=>x.p===p),t=p===pre&&M?M.title:e?.title||'';dlg(`<form id="wrf" data-v="_${esc(p)}"><h2>작품 이름 변경</h2><label>작품 이름<input id="wrn" maxlength="40" autocomplete="off" required value="${esc(t)}"></label><div class="row"><button class="go">저장</button>${shut}</div><p id="wm" class="soft" role="status"></p></form>`);$('wrn').select()},
+ async wopen(v){const p=v.slice(1);if(p===pre&&M)return A.close();wMsg('여는 중이에요. 하던 일을 저장하고 있어요.');try{await openWork(p);A.close()}catch(e){wErr(e)}},
+ async wdel(v){const m=$('wm'),p=v.slice(1),e=W.list.find(x=>x.p===p);if(!e||m.dataset.go)return;if(m.dataset.sure!==v){m.dataset.sure=v;m.textContent=`"${p===pre&&M?M.title:e.title}"을 목록에서 지울까요? 삭제를 한 번 더 누르면 지워져요. "지운 작품"에서 되살릴 수 있어요.`;return}
+  m.dataset.go=1;m.textContent='지우는 중이에요.';try{if(p===pre&&M){const n=W.list.filter(x=>!x.del&&x.p!==p).sort((a,b)=>b.at-a.at)[0];if(n)await openWork(n.p);else{await leave();M=B=null;pre=null;reset();hello();draw()}}await iq;await setIdx(w=>{const x=w.list.find(x=>x.p===p);if(x)x.del=Date.now()});worksDlg('작품을 지웠어요. "지운 작품"에서 되살릴 수 있어요.')}catch(x){wErr(x)}},
+ async wback(v){try{await setIdx(w=>{const x=w.list.find(x=>x.p===v.slice(1));if(x)delete x.del});worksDlg('작품을 되살렸어요.')}catch(e){wErr(e)}},
  play(v){if(busy)return;B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
  yn(v,t){answers[v]=t;$('a'+v).value=t;drawAsks()},
  pin(v){const e=ev(v);e.pin=!e.pin;saveB();drawStage()},
@@ -854,15 +889,17 @@ document.addEventListener('pointermove',e=>{const d=dragQ;if(!d||e.pointerId!==d
 document.addEventListener('pointerup',e=>{if(!dragQ||e.pointerId!==dragQ.pid)return;const d=dragEnd();if(!d.g)return;noClick=Date.now();const to=dropAt(e.clientX,e.clientY)?.dataset.p,p=on(d.id);if(busy||!to||!p||!places().includes(to)||p.place===to)return;p.place=to;saveB();draw()});
 document.addEventListener('pointercancel',dragEnd);addEventListener('blur',dragEnd);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dragQ?.g){noClick=Date.now()+1e3;dragEnd()}});
 document.addEventListener('click',e=>{if(Date.now()-noClick<250&&e.target.closest('.tok,[data-p]')){noClick=0;return}const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
-document.addEventListener('input',e=>{const ct=e.target.dataset?.c;if(cz&&(e.target.dataset?.st||e.target.dataset?.mo||e.target.id==='cztip')&&e.target.type!=='select-one'){czLive(e.target);czShow()}if(ct&&cz){czTint(ct,e.target.value);czShow()}if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
+document.addEventListener('input',e=>{const wy=e.target.id==='actt'?'actw':e.target.id==='tellt'?'tellw':null;if(wy&&$(wy)&&!$(wy).dataset.by&&FAR.test(e.target.value))$(wy).value='far';const ct=e.target.dataset?.c;if(cz&&(e.target.dataset?.st||e.target.dataset?.mo||e.target.id==='cztip')&&e.target.type!=='select-one'){czLive(e.target);czShow()}if(ct&&cz){czTint(ct,e.target.value);czShow()}if(e.target.id==='sayt'&&cur()){cur().draft=e.target.value;clearTimeout(dt);dt=setTimeout(saveM,400)}const i=e.target.dataset?.ans;if(i!=null){answers[i]=e.target.value;e.target.closest('.q').querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===e.target.value))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='branch'){saveB();try{const b=await load(t.value);if(!b)throw 0;b.name=M.branches.find(x=>x.id===b.id)?.name||b.name;B=b;M.cur=b.id;answers={};saveM()}catch(x){note('분기를 불러오지 못했어요.')}draw()}
- if(t.dataset?.pe&&cur()?.facts){axes(cur())[t.dataset.pe]={v:+t.value,by:'me',why:''};saveM();persDraw('p'+t.dataset.pe)}if(t.id==='mbti'&&cur()?.facts){setType(cur(),t.value);saveM();persDraw('mbti')}if(t.name==='to')t.form.querySelector('[name=to]').setCustomValidity('');if(t.id==='tellk'||t.id==='tellm'){const s=$('tellk'),x=s.value?s.selectedOptions[0].textContent:'',m=$('tellm').value;$('tellrl').hidden=m==='true';if(m==='true'){if(t.id==='tellk'&&x)$('tellt').value=x}else{if(x&&!$('tellr').value.trim()||t.id==='tellk')$('tellr').value=x;if(x&&$('tellt').value.trim()===x)$('tellt').value=''}}if(t.id==='goto'&&on(t.dataset.v)&&!busy){on(t.dataset.v).place=t.value;saveB();draw()}if(t.id==='bakf'&&t.files[0]){const f=t.files[0];bakMsg('여는 중이에요.');f.text().then(x=>openPack(JSON.parse(x))).then(()=>note('파일에서 작품을 불러왔어요. 전에 열려 있던 작품은 백업에 남아 있어요.')).catch(()=>bakMsg('이 파일은 열 수 없어요. 지금 작품은 그대로 있어요.'));t.value=''}if(t.id==='varp')varWho();if(t.dataset?.c&&cz){czTint(t.dataset.c,t.value);czDraw(true)}if(t.dataset?.same&&cz){const y=t.dataset.same,l=looks({id:cz.id,icon:cz.k});if(t.checked)delete cz.k[y];else cz.k[y]=y==='eyes2'?l.eyes:dim(l.hairColor);czDraw(true)}if(t.id==='czsoft'){cz.k.tipSoft=t.checked;czDraw(true)}if(cz&&(t.dataset?.st||t.dataset?.mo||t.id==='cztip')){czLive(t);czDraw(true)}if(t.id==='main'&&hex(t.value)&&cur()?.facts){setMain(cur(),{hex:t.value,told:true});saveM();draw()}if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
+ if(t.dataset?.pe&&cur()?.facts){axes(cur())[t.dataset.pe]={v:+t.value,by:'me',why:''};saveM();persDraw('p'+t.dataset.pe)}if(t.id==='mbti'&&cur()?.facts){setType(cur(),t.value);saveM();persDraw('mbti')}if(t.name==='to')t.form.querySelector('[name=to]').setCustomValidity('');if(t.id==='tellk'||t.id==='tellm'){const s=$('tellk'),x=s.value?s.selectedOptions[0].textContent:'',m=$('tellm').value;$('tellrl').hidden=m==='true';if(m==='true'){if(t.id==='tellk'&&x)$('tellt').value=x}else{if(x&&!$('tellr').value.trim()||t.id==='tellk')$('tellr').value=x;if(x&&$('tellt').value.trim()===x)$('tellt').value=''}}if(t.id==='goto'&&on(t.dataset.v)&&!busy){on(t.dataset.v).place=t.value;saveB();draw()}if(t.id==='bakf'&&t.files[0]){const f=t.files[0];bakMsg('여는 중이에요.');f.text().then(x=>openFile(JSON.parse(x))).then(()=>note('파일을 새 작품으로 열었어요. 다른 작품은 작품 목록에 그대로 있어요.')).catch(()=>bakMsg('이 파일은 열 수 없어요. 지금 작품은 그대로 있어요.'));t.value=''}if(t.id==='actw'||t.id==='tellw')t.dataset.by=1;if(t.id==='actto'){const me=on(t.form.dataset.v),x=t.value&&on(t.value);$('actwb').hidden=!x||x.place===me.place}if(t.id==='varp')varWho();if(t.dataset?.c&&cz){czTint(t.dataset.c,t.value);czDraw(true)}if(t.dataset?.same&&cz){const y=t.dataset.same,l=looks({id:cz.id,icon:cz.k});if(t.checked)delete cz.k[y];else cz.k[y]=y==='eyes2'?l.eyes:dim(l.hairColor);czDraw(true)}if(t.id==='czsoft'){cz.k.tipSoft=t.checked;czDraw(true)}if(cz&&(t.dataset?.st||t.dataset?.mo||t.id==='cztip')){czLive(t);czDraw(true)}if(t.id==='main'&&hex(t.value)&&cur()?.facts){setMain(cur(),{hex:t.value,told:true});saveM();draw()}if(t.id==='safe'){cur().safe=t.checked;saveM()}if(/^cmp[12]$/.test(t.id))cmp($('cmp1').value,$('cmp2').value)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='say'){const t=$('sayt').value;if(t.trim()&&!teaching)teach(t,true)}
  if(f.id==='askf'){document.activeElement?.blur();answer()}
- if(f.id==='act'){const id=f.dataset.v,p=on(id),to=$('actto')?.value,t=$('actt').value.trim();if(!t)return;A.close();if(to)p.place=on(to).place;inject({who:id,place:p.place,do:(to?nm(to)+'에게: ':'')+t,to:to?[to]:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p.place).map(c=>c.id)})}
- if(f.id==='tellf'){const id=f.dataset.v,p=on(id),to=[...f.querySelectorAll('[name=to]:checked')].map(x=>x.value),t=$('tellt').value.trim(),k=$('tellm').value;if(!t)return;if(!to.length){const b=f.querySelector('[name=to]');b.setCustomValidity('전할 사람을 골라주세요.');b.reportValidity();return}
-  const tell=tells(to.map(x=>({to:x,text:t,kind:k,of:[$('tellk').value],real:$('tellr').value.trim()})),id);A.close();if(!tell.length)return;p.place=on(to[0]).place;inject({who:id,place:p.place,do:`${to.map(nm).join(', ')}에게 말을 전한다.`,to,tell,seen:to})}
+ if(f.id==='act'){const id=f.dataset.v,p=on(id),to=$('actto')?.value,t=$('actt').value.trim();if(!t)return;A.close();const far=!!to&&on(to).place!==p.place&&$('actw').value==='far';if(to&&!far)p.place=on(to).place;inject({who:id,place:p.place,...(far?{far:true}:{}),do:(to?nm(to)+'에게: ':'')+t,to:to?[to]:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p.place).map(c=>c.id)})}
+ if(f.id==='tellf'){const id=f.dataset.v,p=on(id),to=[...f.querySelectorAll('[name=to]:checked')].map(x=>x.value),t=$('tellt').value.trim(),k=$('tellm').value,far=$('tellw').value==='far';if(!t)return;if(!to.length){const b=f.querySelector('[name=to]');b.setCustomValidity('전할 사람을 골라주세요.');b.reportValidity();return}
+  const tell=tells(to.map(x=>({to:x,text:t,kind:k,of:[$('tellk').value],real:$('tellr').value.trim()})),id);A.close();if(!tell.length)return;if(!far)p.place=on(to[0]).place;inject({who:id,place:p.place,...(far?{far:true}:{}),do:`${to.map(nm).join(', ')}에게 말을 전한다.`,to,tell,seen:to})}
+ if(f.id==='wnf'){const n=$('wnn').value.trim();if(!n)return;wMsg('만드는 중이에요.');newWork(()=>{blank();M.title=n;tab='world'}).then(()=>{A.close();$('sayt').focus()}).catch(wErr)}
+ if(f.id==='wrf'){const p=f.dataset.v.slice(1),n=$('wrn').value.trim();if(!n)return;if(p===pre&&M){M.title=n;saveM();draw();syncIdx().catch(()=>{});A.close()}else setIdx(w=>{const x=w.list.find(x=>x.p===p);if(x){x.title=n;x.ren=true}}).then(()=>worksDlg('이름을 바꿨어요.')).catch(wErr)}
  if(f.id==='brf'){const n=$('brn').value.trim()||freeName();if(busy)return;if(M.branches.some(b=>b.name===n))return void($('brm').textContent='같은 이름의 분기가 있어요. 다른 이름으로 적어주세요.');A.close();rewind(f.dataset.v,n)}
  if(f.id==='subf'){const o=f.dataset.v,n=$('subn').value.trim(),t=$('subt').value.trim();if(!n)return;if(places().includes(n)){$('subm').textContent=`"${n}"은 이미 있는 장소 이름이에요. 다른 이름으로 적어주세요.`;return}if(!okOuter(o,n))return;
   M.world.facts.push({id:nid('w'),k:'place',name:n,t:t||`${o} 안에 있는 곳`,known:true,in:o});saveM();draw();$('subn').value=$('subt').value='';$('subm').textContent=`${n} 추가했어요. 더 추가하거나 닫아주세요.`;$('subn').focus()}
@@ -883,12 +920,13 @@ async function boot(){let db=null,uid=null;
  aiP=C.use('sample').then(s=>{sample=s;if(!s)note('이 화면에서는 AI를 쓸 수 없어요. claude.ai에 로그인해서 열어주세요.')}).catch(()=>{});
  try{if(C?.use){db=await C.use('db');const u=db&&await C.use('user');uid=u&&await u.id()}}catch(e){}
  let old=null;try{old=localStorage.getItem('sim:main')}catch(e){}
- if(db&&uid)store=cloud(db,uid);
- else if(old)store={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
+ if(db&&uid)base=cloud(db,uid);
+ else if(old)base={local:true,get:async k=>localStorage.getItem('sim:'+k),set:async(k,v)=>localStorage.setItem('sim:'+k,v)};
  else{$('hello').innerHTML='<h2>저장소에 연결하지 못했어요</h2><p>저장된 작품이 있다면 사라진 게 아니라 지금 불러오지 못한 거예요. claude.ai에 로그인되어 있는지 확인하고 새로고침해 주세요.</p>';return}
- try{const t=await later(store.get('main'),40000);if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
-  else hello()}catch(e){store=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>작품은 저장소에 그대로 있어요. 덮어쓰지 않도록 멈췄으니 새로고침해 주세요.</p>';return}
- $('bak').hidden=false;setTimeout(autoBackup,3000);setInterval(autoBackup,36e5);
+ try{const o=await later(base.get('main'),40000);hasOld=!!o;W=await readIdx();const c=W.list.find(x=>x.p===W.cur&&!x.del)||W.list.filter(x=>!x.del).sort((a,b)=>b.at-a.at)[0];if(c)pre=c.p;store=view(c?c.p:'');const t=!c?null:c.p===''?o:await later(store.get('main'),40000);if(c&&!t)throw new Error('none');
+  if(t){const m=JSON.parse(t),b=await load(m.cur);if(!b)throw new Error('branch');M=m;B=b;if(c.ren&&c.title){M.title=c.title;saveM()}if(B.run?.mode==='slot'&&!B.asks.length)B.run=null}
+  else hello()}catch(e){store=base=null;$('hello').innerHTML='<h2>작품을 불러오지 못했어요</h2><p>작품은 저장소에 그대로 있어요. 덮어쓰지 않도록 멈췄으니 새로고침해 주세요.</p>';return}
+ $('bak').hidden=false;setTimeout(autoBackup,3000);setInterval(autoBackup,36e5);$('works').hidden=false;if(M)syncIdx().catch(()=>{});
  const d=await new Promise(r=>{const h=window.claude?.hot;if(h?.ready){h.ready(r);setTimeout(()=>r({}),1500)}else r({})});
  if(M&&d?.tab){tab=d.tab;sel=d.sel;answers=d.answers||{}}
  window.claude?.hot?.snapshot?.(()=>({tab,sel,answers}));draw()}
