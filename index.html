@@ -50,8 +50,8 @@ main{flex:1;min-height:0;overflow:auto}
 #places{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:16px 18px 28px}
 .place{border:2.5px solid var(--line);background:var(--panel);min-height:176px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
 .place>svg{position:absolute;inset:auto 0 0 0;width:100%;height:76%;color:var(--far);opacity:.62}
-.zone{grid-column:1/-1;border:2.5px solid var(--line);padding:12px;display:grid;gap:10px;justify-items:start;background:var(--bg)}.zone>h2{margin:0}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;width:100%}.place.off{opacity:.45}.place .more{position:absolute;top:0;right:2px}
-.where{display:grid;gap:6px}.grp{display:inline-flex;flex-wrap:wrap;gap:4px}.where button{min-height:40px;padding:0 12px}.where .sub{border-style:dashed}.where button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-style:solid}
+.zone{grid-column:1/-1;border:2.5px solid var(--line);padding:12px;display:grid;gap:10px;justify-items:start;background:var(--bg)}.zh{width:100%;justify-content:space-between}.zh h2{margin:0}.loose{padding:0}.loose.off{opacity:.45}.zone .zone{padding:10px;border-width:2px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;width:100%}.place.off{opacity:.45}.place .more{position:absolute;top:0;right:2px}
+.where{display:grid;gap:6px}.grp{width:100%;display:grid;gap:6px;justify-items:start}.kids{display:flex;flex-wrap:wrap;gap:6px;margin-left:12px;padding-left:12px;border-left:2.5px solid var(--line)}.where button{min-height:40px;padding:0 12px}.where button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .place h3{position:relative;align-self:start;background:var(--ink);color:var(--bg);padding:4px 10px;font-size:17px}
 .toks{position:relative;display:flex;flex-wrap:wrap;gap:2px;padding:12px 6px 0;align-items:end}
 .tok{border:0;background:none!important;padding:0;min-height:0;width:66px;text-align:center;font-size:13px;line-height:1.2;border-radius:6px 6px 0 0}
@@ -419,10 +419,17 @@ const nid=p=>p+(++M.n);
 
 /* ---------- 데이터 ---------- */
 const char=id=>M.chars.find(c=>c.id===id),nm=id=>char(id)?.name||'누군가',on=id=>B.st.cast.find(c=>c.id===id);
-/* 넓은 장소 안에 세부 장소를 한 단계까지 둔다. 세부 장소의 in은 바깥 장소 이름 */
-const placeF=n=>M.world.facts.find(f=>f.k==='place'&&(f.name||f.t)===n),outer=n=>{const o=placeF(n)?.in;return o&&o!==n&&placeF(o)&&!placeF(o).in?o:null},inner=n=>places().filter(p=>outer(p)===n);
-const tree=()=>places().filter(p=>!outer(p)).flatMap(p=>[p,...inner(p)]),pname=n=>outer(n)?`${outer(n)} › ${n}`:n,placeOpt=s=>opt(tree().map(p=>[p,pname(p)]),s);
-const focus=()=>(B.focus||[]).filter(p=>places().includes(p)),inFocus=n=>{const f=focus();return!f.length||f.includes(n)||f.includes(outer(n))};
+/* 장소는 여러 단계로 겹칠 수 있다. in은 바로 바깥 장소 이름, ''는 작가가 따로 있는 곳으로 정한 것, 없으면 이름과 설명 첫머리로 짐작한다 */
+const placeF=n=>M.world.facts.find(f=>f.k==='place'&&(f.name||f.t)===n);
+const within=f=>{if(f.in||f.in==='')return f.in;const n=f.name||f.t,t=String(f.t||'');return places().filter(o=>o!==n&&o.length>1&&((n.startsWith(o)&&n.slice(o.length).trim().length>1&&!/^(의)?\s*(밖|바깥|옆|앞|뒤|근처|주변|건너|가는|인근|외곽)/.test(n.slice(o.length)))||(t.startsWith(o)&&/^(의)?\s*(안에|안쪽|내부|에 있는|에 위치)/.test(t.slice(o.length))))).sort((a,b)=>b.length-a.length)[0]||''};
+const raw=n=>{const f=placeF(n),o=f&&within(f);return o&&o!==n&&placeF(o)?o:null};
+const outer=n=>{const o=raw(n),seen=[];for(let x=o;x;x=raw(x)){if(x===n||seen.includes(x))return null;seen.push(x)}return o};
+const inner=n=>places().filter(p=>outer(p)===n),ups=n=>{const a=[];for(let x=outer(n);x;x=outer(x))a.unshift(x);return a},roots=()=>places().filter(p=>!outer(p)),deep=p=>[p,...inner(p).flatMap(deep)];
+/* 바깥 장소 이름이 앞에 붙어 있으면 떼고 보여준다 */
+const short=n=>{const o=outer(n);return o&&n.startsWith(o)&&!/^\s*\d/.test(n.slice(o.length))?n.slice(o.length).replace(/^의(?=\s)|^\s+/,'').trim()||n:n};
+const tree=()=>roots().flatMap(deep),pname=n=>[...ups(n),n].map(short).join(' › '),placeOpt=s=>opt(tree().map(p=>[p,pname(p)]),s);
+const focus=()=>(B.focus||[]).filter(p=>places().includes(p)),inFocus=n=>{const f=focus();return!f.length||[n,...ups(n)].some(x=>f.includes(x))};
+const spots=p=>p+(inner(p).length?` (안쪽: ${inner(p).map(spots).join(', ')})`:'');
 const places=()=>[...new Set(M.world.facts.filter(f=>f.k==='place').map(f=>f.name||f.t))];
 /* 삭제한 인물은 이름만 남겨 지난 사건에 표시하고, 무대와 목록에서는 뺀다 */
 const live=()=>M.chars.filter(c=>!c.gone),gone=id=>!!char(id)?.gone;
@@ -490,7 +497,7 @@ function simPrompt(mode){const st=B.st,w=M.world.facts;
 
 # 세계
 ${w.map(f=>`${f.id} [${WK[f.k]||f.k}${f.known===false?' / 비공개: 인물들은 모름':' / 공개'}] ${f.name?f.name+': ':''}${f.t}`).join('\n')}
-쓸 수 있는 장소: ${places().filter(p=>!outer(p)).map(p=>p+(inner(p).length?` (안쪽: ${inner(p).join(', ')})`:'')).join(', ')}
+쓸 수 있는 장소: ${roots().map(spots).join(', ')}
 place에는 위에 있는 이름 하나만 그대로 쓰세요. 안쪽 장소가 있는 넓은 장소에서는 되도록 안쪽 장소 이름을 쓰고, 넓은 장소에 있던 인물은 움직일 때 알맞은 안쪽 장소로 옮기세요. 안쪽 장소가 다르면 서로 보거나 듣지 못합니다.
 
 # 인물
@@ -535,7 +542,7 @@ function teachPrompt(o,text){const W=o===M.world,K=W?WK:CK,inSim=!W&&on(o.id);
 - known: ${W?'그 세계 사람들이 모두 아는 공개 정보면 true, 숨겨진 진실이면 false. 애매하고 중요하면 물으세요.':'인물 본인이 아는 사실이면 true, 본인도 모르는 출생의 비밀 등은 false. 애매하고 중요하면 "본인은 아나요?"라고 물으세요.'}
 - ready: ${W?'위 다섯 가지를 모두 알면 true.':'처음 보는 상황에서 이 인물의 행동을 근거와 함께 예측할 수 있으면 true.'} ready여도 질문은 계속합니다.
 - k는 다음 중 하나: ${Object.entries(K).map(([a,b])=>`${a}(${b})`).join(', ')}
-${W?'- 장소는 한 곳마다 따로 k=place로 저장하고 name에 짧은 장소 이름을 넣으세요. 도시, 섬, 학교처럼 넓은 장소 안에 있는 곳이면 in에 그 넓은 장소의 name을 넣고, 아니면 null로 두세요. 넓은 장소에 안쪽 장소가 없으면 그 안에서 인물들이 자주 가는 곳을 물으세요.':`- 세계관 참고: ${M.world.facts.map(f=>(f.name?f.name+': ':'')+f.t).join(' / ').slice(0,3000)}\n- 다른 인물: ${live().filter(c=>c!==o).map(c=>`${c.name}(${c.facts.find(f=>f.k==='role')?.t||'?'})`).join(', ')||'없음'}`}${W?'':`
+${W?'- 장소는 한 곳마다 따로 k=place로 저장하고 name에 짧은 장소 이름을 넣으세요. 도시, 섬, 학교처럼 넓은 장소 안에 있는 곳이면 in에 바로 바깥 장소의 name을 넣고(섬 안의 학교 안의 교실처럼 여러 단계도 됩니다), 아니면 null로 두세요. 넓은 장소에 안쪽 장소가 없으면 그 안에서 인물들이 자주 가는 곳을 물으세요.':`- 세계관 참고: ${M.world.facts.map(f=>(f.name?f.name+': ':'')+f.t).join(' / ').slice(0,3000)}\n- 다른 인물: ${live().filter(c=>c!==o).map(c=>`${c.name}(${c.facts.find(f=>f.k==='role')?.t||'?'})`).join(', ')||'없음'}`}${W?'':`
 - icon: 작가가 새 말에서 생김새(머리, 얼굴, 옷, 장신구 등)를 말했으면 그 항목만 채우고${o.icon?'':', 아직 아이콘이 없으면 이미 배운 생김새도 반영하고'}, 아니면 null. 말하지 않은 항목은 null로 두고 짐작하지 마세요. 목록에 없는 모양은 가장 가까운 것을 고르고, 표현할 수 없는 특징은 reply에 짧게 알려주세요. 생김새는 설정(k=look)으로도 저장하세요.
 ${Object.entries(PART).map(([p,[l,n]])=>`  ${p}(${n}): ${Object.entries(l).map(([a,b])=>`${a}(${b[0]})`).join(', ')}`).join('\n')}
   extras(장신구, 있어야 할 것 전체 목록): ${Object.entries(EXTRA).map(([a,b])=>`${a}(${b[0]})`).join(', ')}
@@ -641,7 +648,7 @@ async function teach(text,typed){const o=cur();if(!o||teaching||!text.trim()||!a
  note('');if(typed){o.draft='';if(shown===o.id)$('sayt').value=''}const p=teachPrompt(o,text);o.chat.push({r:'me',t:text});teaching=o;saveM();drawTeach();
  try{const r=await sample.json(p,{cache:false}),K=o===M.world?WK:CK;
   arr(r.facts).forEach(f=>{const i=o.facts.findIndex(x=>x.id===f?.id);if(f?.op==='delete'){if(i>=0)o.facts.splice(i,1);return}if(!f?.t)return;
-   const v={k:K[f.k]?f.k:'etc',t:String(f.t),name:f.k==='place'?String(f.name||f.t).slice(0,20):null,known:f.known!==false};if(v.k==='place'&&okOuter(f.in,v.name)&&!inner(v.name).length)v.in=String(f.in);if(f.op==='edit'&&i>=0){moved(o.facts[i],v);Object.assign(o.facts[i],v)}else o.facts.push({id:nid(o===M.world?'w':'f'),...v})});
+   const v={k:K[f.k]?f.k:'etc',t:String(f.t),name:f.k==='place'?String(f.name||f.t).slice(0,20):null,known:f.known!==false};if(v.k==='place'&&okOuter(f.in,v.name))v.in=String(f.in);if(f.op==='edit'&&i>=0){moved(o.facts[i],v);Object.assign(o.facts[i],v)}else o.facts.push({id:nid(o===M.world?'w':'f'),...v})});
   if(K===CK){setPers(o,r.pers,r.mbti,r.mbtiGuess);setIcon(o,r.icon);setMain(o,r.color,hex(r.icon?.clothes));const s=stepOf(o),d=arr(r.done);o.done=STEP.map(x=>x[0]).filter(x=>doneOf(o).includes(x)||d.includes(x));if(s&&d.includes(s[0])){o.step=null;o.turn=0}else o.turn=(o.turn||0)+1}o.ok=!!r.ready;if(ready(o))o.once=true;if(K===CK&&r.summary){o.sum=String(r.summary);o.predict=''}
   o.chat.push({r:'ai',t:String(r.reply||'저장했어요.'),q:String(r.q||''),clash:r.clash&&ev(r.clash.event)?{event:r.clash.event,b:B.id,text:String(r.clash.text||'')}:null});
  }catch(e){o.chat.pop();if(typed){o.draft=text+(o.draft?'\n'+o.draft:'');shown=null}note(why(e)+(typed?' 적은 내용은 입력칸에 되돌려 두었어요.':''))}
@@ -674,8 +681,8 @@ async function scan(l,auto){if(scanning||!l.length)return;scanning=l.map(o=>o.id
 function persNow(){if(tab==='char'&&$('pers')&&cur()?.facts)persDraw(document.activeElement?.closest?.('#pers')?document.activeElement.dataset.f:null)}
 /* 인물 탭을 처음 열 때 한 번, 아직 읽지 않은 대화가 있는 인물만 */
 function autoScan(){if(scanned||scanning||teaching)return;if(!sample){aiP.then(()=>{if(sample&&tab==='char'&&M)autoScan()});return}const l=live().filter(o=>!o.scan&&said(o));if(!l.length)return;scanned=true;scan(l,true)}
-const okOuter=(o,n)=>!!o&&o!==n&&places().includes(o)&&!outer(o);
-function moved(a,b){if(a.k==='place'&&b.name&&a.name!==b.name){B.st.cast.forEach(p=>{if(p.place===a.name)p.place=b.name});M.world.facts.forEach(f=>{if(f.in===a.name)f.in=b.name});if(B.focus)B.focus=B.focus.map(p=>p===a.name?b.name:p)}}
+const okOuter=(o,n)=>!!o&&o!==n&&places().includes(o)&&!ups(o).includes(n);
+function moved(a,b){if(a.k==='place'&&b.name&&a.name!==b.name){B.st.cast.forEach(p=>{if(p.place===a.name)p.place=b.name});inner(a.name).forEach(n=>placeF(n).in=b.name);if(B.focus)B.focus=B.focus.map(p=>p===a.name?b.name:p)}}
 
 /* ---------- 화면 ---------- */
 function draw(){const h=!M;$('hello').hidden=!h;$('tabs').hidden=$('fresh').hidden=h;$('title').textContent=M?M.title:'캐릭터 시뮬레이터';
@@ -692,14 +699,17 @@ const evHTML=(e,full=true)=>`<div class="ev ${e.author?'author':''} ${fresh.has(
  ${full?`<div class="row" style="margin-left:-8px;gap:0"><button class="txt" data-a="why" data-v="${e.id}">왜 이렇게 됐나</button><button class="txt" data-a="pin" data-v="${e.id}">${e.pin?'고정 풀기':'고정'}</button>${e.who&&!e.author?`<button class="txt" data-a="fix" data-v="${e.id}">얘는 이렇게 안 해</button>`:''}</div>`:''}</div></div>`;
 function drawStage(){if(tab!=='stage')return;const st=B.st,ps=places(),wl=lacks(M.world),alive=st.cast.filter(c=>!c.dead);document.body.dataset.slot=st.slot;
  const can=!busy&&!B.asks.length&&!wl.length&&alive.length;
+ const pb=(p,c)=>`<button data-a="focus" data-v="${esc(p)}" ${c} aria-pressed="${focus().includes(p)}" ${busy?'disabled':''}>${esc(short(p))}</button>`,pick=p=>inner(p).length?`<div class="grp">${pb(p,'')}<div class="kids">${inner(p).map(pick).join('')}</div></div>`:pb(p,'');
  $('ctl').innerHTML=`<div class="row" style="justify-content:space-between"><h2>${at(st.day,st.slot)}${st.mid?' 진행 중':''}</h2>${busy?'<button data-a="stop">멈춤</button>':''}</div>
  <div class="row"><button class="go" data-a="play" data-v="1" ${can?'':'disabled'}>한 시간대 진행</button><button data-a="play" data-v="3" ${can?'':'disabled'}>하루 진행</button><button data-a="var" ${wl.length||!alive.length?'disabled':''}>변수 넣기</button>${!busy&&B.run?.mode==='chain'&&!B.asks.length?'<button data-a="resume">끊긴 반응 이어가기</button>':''}</div>
- ${ps.length?`<div class="where" role="group" aria-label="진행할 장소"><b>어디서 진행할까요</b><div class="row"><button data-a="focus" data-v="" data-f="fo" aria-pressed="${!focus().length}" ${busy?'disabled':''}>전체</button>${ps.filter(p=>!outer(p)).map(p=>`<span class="grp">${[p,...inner(p)].map((x,i)=>`<button data-a="focus" data-v="${esc(x)}" ${i?'class="sub"':''} aria-pressed="${focus().includes(x)}" ${busy?'disabled':''}>${esc(x)}</button>`).join('')}</span>`).join('')}</div>${focus().length&&!alive.some(c=>inFocus(c.place))?'<p class="soft">고른 곳에 아직 아무도 없어요. 인물을 누르면 옮길 수 있어요.</p>':''}</div>`:''}
+ ${ps.length?`<div class="where" role="group" aria-label="진행할 장소"><b>어디서 진행할까요</b><div class="row"><button data-a="focus" data-v="" data-f="fo" aria-pressed="${!focus().length}" ${busy?'disabled':''}>전체</button>${roots().map(pick).join('')}</div>${focus().length&&!alive.some(c=>inFocus(c.place))?'<p class="soft">고른 곳에 아직 아무도 없어요. 인물을 누르면 옮길 수 있어요.</p>':''}</div>`:''}
  ${wl.length?`<p class="soft">세계관에 더 필요한 것: ${esc(wl.join(', '))}. 세계관 탭에서 알려주세요.</p>`:!alive.length?'<p class="soft">인물 탭에서 추가 가능해진 인물을 무대에 올려주세요.</p>':''}`;
  const old={};document.querySelectorAll('.tok').forEach(t=>old[t.dataset.v]=t.getBoundingClientRect());
  const foc=document.activeElement?.closest?.('.tok')?.dataset.v;
- const card=p=>`<div class="place ${inFocus(p)?'':'off'}">${scene(p)}<h3>${esc(p)}</h3><div class="toks">${st.cast.filter(c=>c.place===p).map(c=>`<button class="tok ${c.dead?'dead':''}" data-a="person" data-v="${c.id}" title="${esc(c.mood)}">${face(char(c.id))}<span>${esc(nm(c.id))}</span></button>`).join('')}</div>${outer(p)||inner(p).length||!ps.includes(p)?'':`<button class="txt more" data-a="subnew" data-v="${esc(p)}">안쪽 장소 추가</button>`}</div>`;
- $('places').innerHTML=[...ps,...new Set(st.cast.map(c=>c.place).filter(p=>!ps.includes(p)))].filter(p=>!outer(p)).map(p=>inner(p).length?`<div class="zone"><h2>${esc(p)}</h2><div class="cards">${[...(st.cast.some(c=>c.place===p)?[p]:[]),...inner(p)].map(card).join('')}</div><button class="txt" data-a="subnew" data-v="${esc(p)}">안쪽 장소 추가</button></div>`:card(p)).join('');
+ const toks=p=>st.cast.filter(c=>c.place===p).map(c=>`<button class="tok ${c.dead?'dead':''}" data-a="person" data-v="${c.id}" title="${esc(c.mood)}">${face(char(c.id))}<span>${esc(nm(c.id))}</span></button>`).join('');
+ const card=p=>`<div class="place ${inFocus(p)?'':'off'}">${scene(p)}<h3>${esc(short(p))}</h3><div class="toks">${toks(p)}</div>${inner(p).length||!ps.includes(p)?'':`<button class="txt more" data-a="subnew" data-v="${esc(p)}">안쪽 장소 추가</button>`}</div>`;
+ const block=p=>inner(p).length?`<div class="zone"><div class="row zh"><h2>${esc(short(p))}</h2><button class="txt" data-a="subnew" data-v="${esc(p)}">안쪽 장소 추가</button></div>${toks(p)?`<div class="toks loose ${inFocus(p)?'':'off'}">${toks(p)}</div>`:''}<div class="cards">${inner(p).map(block).join('')}</div></div>`:card(p);
+ $('places').innerHTML=[...roots(),...new Set(st.cast.map(c=>c.place).filter(p=>!ps.includes(p)))].map(block).join('');
  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('.tok').forEach(t=>{const o=old[t.dataset.v],r=t.getBoundingClientRect();if(o&&o.width&&(Math.abs(o.x-r.x)>4||Math.abs(o.y-r.y)>4))t.animate([{transform:`translate(${o.x-r.x}px,${o.y-r.y}px)`},{transform:'none'}],{duration:500,easing:'ease-in-out'})});
  if(foc)document.querySelector(`.tok[data-v="${foc}"]`)?.focus();
  $('bar').innerHTML=`<select id="branch" aria-label="분기 선택" ${busy?'disabled':''}>${M.branches.map(b=>`<option value="${b.id}" ${b.id===B.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select><button data-a="back" ${B.snaps.length?'':'disabled'}>되돌리기</button><button data-a="cmp" ${M.branches.length>1?'':'disabled'}>비교</button>`;
@@ -750,7 +760,7 @@ const A={
  bak(){bakDlg()},async baknow(){bakMsg('백업하는 중이에요.');try{await backup('직접 백업',true);await bakDlg();bakMsg('백업했어요.')}catch(e){bakMsg('백업하지 못했어요. 잠시 뒤 다시 눌러주세요.')}},
  async bakopen(k){bakMsg('여는 중이에요.');try{const t=await later(store.get(k),30000);if(!t)throw 0;await openPack(JSON.parse(t));note('백업을 열었어요. 바로 전 내용도 백업에 남아 있어요.')}catch(e){bakMsg('열지 못했어요. 지금 작품은 그대로 있어요.')}},
  async savefile(){bakMsg('파일을 만드는 중이에요.');try{const d=await window.claude.use('downloads');if(!d)throw{code:'unavailable'};const t=new Date(),z=n=>String(n).padStart(2,'0');await d.save({filename:`${M.title.replace(/[\\/:*?"<>|]/g,' ').trim()||'작품'} 백업 ${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}.json`,data:JSON.stringify(await pack())});bakMsg('파일로 저장했어요.')}catch(e){bakMsg(e?.code==='declined'?'저장을 취소했어요.':'여기서는 파일로 저장할 수 없어요. 컴퓨터 브라우저에서 열어 다시 해보세요.')}},
- focus(v){if(busy)return;let f=focus();if(!v)f=[];else if(f.includes(v))f=f.filter(x=>x!==v);else{f=f.filter(x=>x!==outer(v)&&outer(x)!==v);f.push(v)}B.focus=f;saveB();drawStage();[...document.querySelectorAll('[data-a=focus]')].find(b=>b.dataset.v===v)?.focus()},
+ focus(v){if(busy)return;let f=focus();if(!v)f=[];else if(f.includes(v))f=f.filter(x=>x!==v);else{f=f.filter(x=>!ups(v).includes(x)&&!ups(x).includes(v));f.push(v)}B.focus=f;saveB();drawStage();[...document.querySelectorAll('[data-a=focus]')].find(b=>b.dataset.v===v)?.focus()},
  subnew(v){dlg(`<form id="subf" data-v="${esc(v)}"><h2>${esc(v)} 안쪽 장소 추가</h2><label>장소 이름<input id="subn" required maxlength="20" autocomplete="off" placeholder="예: 광장, 여관, 뒷골목"></label><label>어떤 곳인가요 (선택)<textarea id="subt" placeholder="예: 밤마다 상인들이 모이는 곳"></textarea></label><p id="subm" class="soft" role="status">한 곳씩 추가할 수 있어요.</p><div class="row"><button class="go">추가</button>${shut}</div></form>`);$('subn').focus()},
  fresh(){dlg(`<div class="g"><h2>새 작품을 시작할까요?</h2><p>지금 작품은 백업에 남겨두고 새로 시작해요. 백업에서 언제든 다시 열 수 있어요.</p><div class="row"><button class="go" data-a="wipe">새로 시작</button>${shut}</div></div>`)},
  wipe(){stop();A.close();const go=async()=>{if(busy||teaching||scanning)return setTimeout(go,80);if(store?.local){note('이 브라우저에 저장하는 동안에는 자동 백업이 없어요. 먼저 백업에서 파일로 저장해 주세요.');return}try{await backup('새 작품을 시작하기 전',true)}catch(e){note('지금 작품을 백업하지 못해서 새로 시작하지 않았어요. 잠시 뒤 다시 눌러주세요.');return}lastN=M.n+1;M=B=null;shown=null;tab='stage';sel=null;hello();draw()};go()},
@@ -774,7 +784,7 @@ const A={
  czoff(t){delete cz.k[t];czDraw(true)},czok(){const o=char(cz.id);o.icon=cz.k;A.close();saveM();draw()},
  skip(){teach('모르겠어요. 이건 비워두고 다음 질문을 해주세요.')},
  add(){const o=cur();dlg(`<form id="addf" data-v="${o.id}"><h2>${esc(o.name)} 무대에 올리기</h2><label>어디에 나타나나요<select id="addp">${placeOpt(focus()[0])}</select></label><label>지금 목표 (선택)<input id="addg" autocomplete="off"></label><label class="ck"><input type="checkbox" id="addr">등장하자마자 주변 반응 보기</label><div class="row"><button class="go">올리기</button>${shut}</div></form>`)},
- edit(v){const o=cur(),f=o.facts.find(x=>x.id===v);dlg(`<form id="editf" data-v="${v}"><h2>설정 고치기</h2>${f.k==='place'?`<label>장소 이름<input id="edn" required value="${esc(f.name)}"></label>${inner(f.name).length?'':`<label>어느 장소 안에 있나요<select id="edi"><option value="">따로 있는 장소</option>${opt(places().filter(p=>p!==f.name&&!outer(p)).map(p=>[p,p]),outer(f.name))}</select></label>`}`:''}<label>내용<textarea id="edt" required>${esc(f.t)}</textarea></label><label class="ck"><input type="checkbox" id="edk" ${f.known===false?'':'checked'}>${tab==='world'?'모든 인물이 아는 공개 정보':'본인이 아는 사실'}</label><div class="row"><button class="go">저장</button><button type="button" data-a="delf" data-v="${v}">삭제</button>${shut}</div></form>`)},
+ edit(v){const o=cur(),f=o.facts.find(x=>x.id===v);dlg(`<form id="editf" data-v="${v}"><h2>설정 고치기</h2>${f.k==='place'?`<label>장소 이름<input id="edn" required value="${esc(f.name)}"></label>${`<label>어느 장소 안에 있나요<select id="edi"><option value="">따로 있는 장소</option>${opt(tree().filter(p=>okOuter(p,f.name)).map(p=>[p,pname(p)]),outer(f.name))}</select></label>`}`:''}<label>내용<textarea id="edt" required>${esc(f.t)}</textarea></label><label class="ck"><input type="checkbox" id="edk" ${f.known===false?'':'checked'}>${tab==='world'?'모든 인물이 아는 공개 정보':'본인이 아는 사실'}</label><div class="row"><button class="go">저장</button><button type="button" data-a="delf" data-v="${v}">삭제</button>${shut}</div></form>`)},
  delf(v){const o=cur();o.facts=o.facts.filter(f=>f.id!==v);A.close();saveM();draw()},
  async clash(v,t){const o=cur(),c=o.chat[v].clash;c.done=true;saveM();if(t==='ex'){const e=ev(c.event);fill(`"${e?.do||'그 행동'}"은 예외였어. 그때는 `)}else if(t==='re'){if(B.id!==c.b){try{B=await load(c.b)||B;M.cur=B.id}catch(e){}}const i=B.events.findIndex(e=>e.id===c.event),s=B.snaps.filter(s=>s.n<=i).pop();s?rewind(s.id):note('그 행동 이전의 저장 지점이 없어요.')}else draw()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v,b.dataset.t)});
@@ -794,7 +804,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='renf'){const o=char(f.dataset.v),a=o.name,n=$('renn').value.trim();if(!n)return;if(live().some(c=>c!==o&&c.name===n)){A.close();return note('같은 이름의 인물이 이미 있어요.')}
   if($('rena').checked&&a!==n){const s=x=>typeof x==='string'?x.split(a).join(n):x,m=(l,...k)=>l.forEach(x=>k.forEach(y=>{if(x[y])x[y]=s(x[y])}));m(M.world.facts,'t');m(M.world.chat,'t','q');M.chars.forEach(c=>{m(c.facts,'t');m(c.chat,'t','q');m([c],'predict','sum')});m(B.st.know,'text','real');B.events.forEach(e=>m(arr(e.tell),'text','real'));m(B.st.rel,'text');m(B.st.later,'t');m(B.st.cast,'goal');m(B.events,'do','say','think','why','off');B.events.forEach(e=>e.out=e.out.map(s))}
   o.name=n;A.close();saveM();saveB();draw()}
- if(f.id==='editf'){const x=cur().facts.find(y=>y.id===f.dataset.v),v={t:$('edt').value.trim(),known:$('edk').checked};if($('edn')){v.name=$('edn').value.trim();moved(x,v);if($('edi'))v.in=$('edi').value||null}Object.assign(x,v);A.close();saveM();saveB();draw()}
+ if(f.id==='editf'){const x=cur().facts.find(y=>y.id===f.dataset.v),v={t:$('edt').value.trim(),known:$('edk').checked};if($('edn')){v.name=$('edn').value.trim();moved(x,v);if($('edi'))v.in=$('edi').value}Object.assign(x,v);A.close();saveM();saveB();draw()}
  if(f.id==='addf'){const id=f.dataset.v,p=$('addp').value,r=$('addr').checked;B.st.cast.push({id,place:p,mood:'',goal:$('addg').value.trim(),dead:false});A.close();tab='stage';saveB();if(r)inject({who:id,place:p,do:'이곳에 나타난다.',to:[],seen:B.st.cast.filter(c=>c.id!==id&&!c.dead&&c.place===p).map(c=>c.id)});else draw()}});
 $('sayt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing)$('say').requestSubmit()});
 
