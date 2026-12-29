@@ -90,6 +90,7 @@ main{flex:1;min-height:0;overflow:auto}
 #know{overflow:auto;padding:18px;display:grid;gap:14px;align-content:start}
 .ready{padding:14px 16px;background:var(--sky);display:grid;gap:8px;border:2px solid var(--line)}
 #pers{display:grid;gap:10px}.big5{display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--hair)}.big5 h4{margin:0}.ax{display:grid;grid-template-columns:1fr minmax(90px,130px) 1fr;gap:0 10px;align-items:center;font-size:14px}.ax>span:first-child{text-align:right}.ax input{width:100%}.ax p{grid-column:1/-1;margin:0;text-align:center}.ax.un input{opacity:.35}.ax.un>span{opacity:.7}
+.fold{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;margin-top:14px;padding:12px 16px;background:var(--sky);color:var(--ink)}.infold{border-left:3px solid var(--line);padding-left:12px;margin-bottom:14px}.infold .ev.author{margin-inline:-12px 0;padding-inline:12px 0}
 #rels{display:grid;gap:10px}.rel{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair)}.rel svg{width:44px;display:block}.rel>div:nth-child(2){overflow-wrap:anywhere;display:grid;gap:4px}#relf fieldset{border:2px solid var(--line);border-radius:6px;padding:12px;margin:0;display:grid;gap:10px;align-content:start}#relf legend{font-weight:700;padding:0 6px}@media(max-width:560px){.rel{grid-template-columns:44px minmax(0,1fr)}.rel>:last-child{grid-column:2}}
 .fact{display:flex;gap:8px;justify-content:space-between;align-items:start;padding:5px 0;border-bottom:1px solid var(--hair)}
 dl{margin:0}dt{font-weight:700;margin-top:10px}dd{margin:0}
@@ -549,15 +550,25 @@ const freeName=()=>{let n=M.branches.length;while(M.branches.some(b=>b.name===`�
 function askBranch(id){const m=B.snaps.find(x=>x.id===id);if(!m)return;const n=B.events.length-m.n;dlg(`<form id="brf" data-v="${id}"><h2>분기도 만들까요?</h2><p>${esc(m.at)} 지점으로 돌아가요.</p>
  <label>새 분기 이름<input id="brn" maxlength="30" autocomplete="off" value="${esc(freeName())}"></label><p class="soft">분기를 만들면 지금 "${esc(B.name)}"은 그대로 남고, 새 분기에서 이어가요.</p><div class="row"><button class="go">분기 만들기</button></div>
  <p class="soft">만들지 않으면 "${esc(B.name)}"에서 그 뒤의 사건 ${n}개를 지우고 이어가요. 지우기 직전 상태는 백업에 남아요.</p><div class="row"><button type="button" data-a="norew" data-v="${id}">분기 없이 되돌리기</button>${shut}</div><p id="brm" class="soft" role="status"></p></form>`)}
-function brDlg(say=''){dlg(`<div class="g"><h2>분기 관리</h2><dl>${M.branches.map(b=>`<dd class="brrow"><label>${b.id===B.id?'지금 보는 분기':'분기 이름'}<input data-br="${b.id}" maxlength="30" autocomplete="off" value="${esc(b.name)}"></label><button data-a="brname" data-v="${b.id}">이름 변경</button><button data-a="brdel" data-v="${b.id}" ${M.branches.length<2?'disabled':''}>삭제</button></dd>`).join('')}</dl><p id="brm" class="soft" role="status">${esc(say||(M.branches.length<2?'분기가 하나뿐이면 삭제할 수 없어요.':''))}</p><div class="row">${shut}</div></div>`)}
+/* 지난 날을 장으로 묶기. 분기마다 {a: 첫날, b: 마지막 날, name}으로 두고, 사건 자체는 건드리지 않는다 */
+const openF=new Set(),folds=()=>arr(B.folds).filter(f=>Number.isInteger(f?.a)&&Number.isInteger(f.b)&&f.a<=f.b).sort((x,y)=>x.a-y.a),foldAt=d=>folds().find(f=>f.a<=d&&d<=f.b),foldDays=f=>f.a===f.b?`${f.a}일차`:`${f.a}~${f.b}일차`,foldKey=f=>`${B.id}:${f.a}`;
+/* 되돌린 분기에서는 아직 오지 않은 날을 묶음에서 뺀다 */
+const cutFolds=(l,day)=>arr(l).map(f=>({...f,b:Math.min(f.b,day-1)})).filter(f=>f.a<=f.b);
+const freeDays=()=>[...new Set(B.events.map(e=>e.day))].filter(d=>d<B.st.day&&!foldAt(d)).sort((a,b)=>a-b);
+const freeFold=()=>{let n=folds().length+1;while(folds().some(f=>f.name===`${n}장`))n++;return`${n}장`};
+function foldHTML(say){const l=folds(),d=freeDays(),o=d.map(x=>[String(x),`${x}일차`]);return`<h3>지난 날 묶기</h3><p class="soft">여러 날을 한 장으로 묶으면 사건 목록에서 접어둘 수 있어요. 사건은 지워지지 않아요.</p>
+ ${l.length?`<dl>${l.map(f=>`<dd class="brrow"><label>${foldDays(f)}<input data-fo="${f.a}" maxlength="30" autocomplete="off" value="${esc(f.name)}"></label><button data-a="foname" data-v="${f.a}">이름 변경</button><button data-a="focut" data-v="${f.a}">묶음 풀기</button></dd>`).join('')}</dl>`:''}
+ ${d.length?`<form id="foldf"><div class="row"><label>첫날<select id="foa">${opt(o,o[0][0])}</select></label><label>마지막 날<select id="fob">${opt(o,o[o.length-1][0])}</select></label></div><label>이름<input id="fon" maxlength="30" autocomplete="off" value="${esc(freeFold())}"></label><div class="row"><button class="go">묶기</button></div></form>`:''}
+ <p id="fom" class="soft" role="status">${esc(say||(d.length?'':'더 묶을 날이 없어요. 지금 진행 중인 날은 끝난 뒤에 묶을 수 있어요.'))}</p>`}
+function brDlg(say='',fsay=''){dlg(`<div class="g"><h2>분기 관리</h2><dl>${M.branches.map(b=>`<dd class="brrow"><label>${b.id===B.id?'지금 보는 분기':'분기 이름'}<input data-br="${b.id}" maxlength="30" autocomplete="off" value="${esc(b.name)}"></label><button data-a="brname" data-v="${b.id}">이름 변경</button><button data-a="brdel" data-v="${b.id}" ${M.branches.length<2?'disabled':''}>삭제</button></dd>`).join('')}</dl><p id="brm" class="soft" role="status">${esc(say||(M.branches.length<2?'분기가 하나뿐이면 삭제할 수 없어요.':''))}</p>${foldHTML(fsay)}<div class="row">${shut}</div></div>`)}
 async function rewind(id,name){stop();const m=B.snaps.find(x=>x.id===id);if(!m)return;let st=snaps[id];if(!st){try{const t=await later(store.get(id),10000);st=t&&JSON.parse(t)}catch(e){}}
  if(!st)return note('그 지점의 저장 내용을 불러오지 못했어요.');
  while(busy)await new Promise(r=>setTimeout(r,60));
  const old=B,pins=old.events.slice(m.n).filter(e=>e.pin);
- if(name===undefined){B.st=JSON.parse(JSON.stringify(st));B.events=old.events.slice(0,m.n);B.snaps=old.snaps.filter(x=>x.n<=m.n&&+x.id.slice(1)<=+id.slice(1));B.asks=[];B.run=null;pins.forEach(e=>B.st.later.push({day:e.day,slot:e.slot,t:`${nm(e.who)}: ${e.do}`,must:true}));
+ if(name===undefined){B.st=JSON.parse(JSON.stringify(st));B.events=old.events.slice(0,m.n);B.folds=cutFolds(old.folds,B.st.day);B.snaps=old.snaps.filter(x=>x.n<=m.n&&+x.id.slice(1)<=+id.slice(1));B.asks=[];B.run=null;pins.forEach(e=>B.st.later.push({day:e.day,slot:e.slot,t:`${nm(e.who)}: ${e.do}`,must:true}));
   answers={};saveB();tab='stage';draw();return note(`${m.at} 지점으로 되돌렸어요. 되돌리기 전 상태는 백업에 남아 있어요.`)}
  saveB();
- const b=newBranch(name||freeName());b.st=JSON.parse(JSON.stringify(st));b.events=JSON.parse(JSON.stringify(old.events.slice(0,m.n)));b.snaps=old.snaps.filter(x=>x.n<=m.n&&+x.id.slice(1)<=+id.slice(1));
+ const b=newBranch(name||freeName());b.st=JSON.parse(JSON.stringify(st));b.events=JSON.parse(JSON.stringify(old.events.slice(0,m.n)));b.folds=cutFolds(old.folds,b.st.day);b.snaps=old.snaps.filter(x=>x.n<=m.n&&+x.id.slice(1)<=+id.slice(1));
  pins.forEach(e=>b.st.later.push({day:e.day,slot:e.slot,t:`${nm(e.who)}: ${e.do}`,must:true}));
  B=b;M.branches.push({id:b.id,name:b.name});M.cur=b.id;answers={};saveB();saveM();tab='stage';draw();note(`${m.at} 지점에서 "${b.name}" 분기를 만들었어요. "${old.name}"은 그대로 있어요.`)}
 async function load(id){const t=await later(store.get(id),30000);return t?JSON.parse(t):null}
@@ -853,6 +864,11 @@ const evHTML=(e,full=true)=>`<div class="ev ${e.author?'author':''} ${fresh.has(
  ${e.tell?.length?`<ul class="tell">${e.tell.map(t=>`<li><b>${esc(nm(e.who))} → ${esc(nm(t.to))}</b> ${esc(t.text)} <span class="tag ${t.kind==='lie'?'':'no'}">${TELL[t.kind]}</span>${t.got?`<span class="tag no">${t.got}</span>`:''}${t.real?`<br><span class="soft">실제: ${esc(t.real)}</span>`:''}</li>`).join('')}</ul>`:''}
  ${e.out?.length?`<ul>${e.out.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
  ${full?`<div class="row" style="margin-left:-8px;gap:0"><button class="txt" data-a="why" data-v="${e.id}">왜 이렇게 됐나</button><button class="txt" data-a="pin" data-v="${e.id}">${e.pin?'고정 풀기':'고정'}</button>${e.who&&!e.author?`<button class="txt" data-a="fix" data-v="${e.id}">얘는 이렇게 안 해</button>`:''}</div>`:''}</div></div>`;
+/* 묶은 날은 접힌 폴더로, 나머지는 시간대별로 늘어놓는다 */
+function evList(l){let h='',k='',g=null,open=false;const end=()=>{if(g&&open)h+=`<button class="txt" data-a="fold" data-v="${g.a}" data-t="end">${esc(g.name)} 접기 ▲</button></div>`;g=null;open=false};
+ for(const e of l){const f=foldAt(e.day);if((f?.a)!==(g?.a)){end();k='';if(f){g=f;open=openF.has(foldKey(f));h+=`<button class="fold" data-a="fold" data-v="${f.a}" aria-expanded="${open}"><span><b>${esc(f.name)}</b> <span class="soft">${foldDays(f)}, 사건 ${B.events.filter(x=>x.day>=f.a&&x.day<=f.b).length}개</span></span><span aria-hidden="true">${open?'▲':'▼'}</span></button>${open?'<div class="infold">':''}`}}
+  if(g&&!open)continue;const t=at(e.day,e.slot);if(t!==k)h+=`<div class="when">${t}</div>`;k=t;h+=evHTML(e)}
+ end();return h}
 function drawStage(){if(tab!=='stage')return;follow();const st=B.st,ps=places(),wl=lacks(M.world),alive=st.cast.filter(c=>!c.dead);document.body.dataset.slot=st.slot;
  const can=roots().length&&!busy&&!B.asks.length&&!wl.length&&alive.length;
  const pb=(p,c)=>`<button data-a="focus" data-v="${esc(p)}" data-p="${esc(p)}" ${c} aria-pressed="${focus().includes(p)}" ${busy?'disabled':''}>${esc(short(p))}</button>`,pick=p=>inner(p).length?`<div class="grp">${pb(p,'')}<div class="kids">${inner(p).map(pick).join('')}</div></div>`:pb(p,'');
@@ -871,11 +887,11 @@ function drawStage(){if(tab!=='stage')return;follow();const st=B.st,ps=places(),
  if(foc)document.querySelector(`.tok[data-v="${foc}"]`)?.focus();
  $('bar').innerHTML=`<select id="branch" aria-label="분기 선택" ${busy?'disabled':''}>${M.branches.map(b=>`<option value="${b.id}" ${b.id===B.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select><button data-a="back" ${B.snaps.length?'':'disabled'}>되돌리기</button><button data-a="cmp" ${M.branches.length>1?'':'disabled'}>비교</button><button data-a="brs" ${busy?'disabled':''}>분기 관리</button>`;
  if(!$('asks').contains(document.activeElement)||!B.asks.length)drawAsks();
- let k='';const box=$('feed'),wide=innerWidth>820,near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+ const box=$('feed'),wide=innerWidth>820,near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
  /* 폰에서는 최신 사건을 맨 위에 둔다. 아래를 읽는 중이면 읽던 자리를 지킨다 */
  const main=document.querySelector('main'),edge=main.getBoundingClientRect().top,read=!wide&&$('events').getBoundingClientRect().top<edge-1?[...$('events').querySelectorAll('.ev')].find(x=>x.getBoundingClientRect().bottom>edge+1):null,rid=read?.id,rtop=read?.getBoundingClientRect().top;
  box.insertBefore($('tail'),wide?null:$('events'));
- $('events').innerHTML=(wide?B.events:B.events.slice().reverse()).map(e=>{const h=at(e.day,e.slot),t=h!==k?`<div class="when">${h}</div>`:'';k=h;return t+evHTML(e)}).join('')||(busy?'':`<p class="soft" style="padding:24px 0">아직 아무 일도 없어요. "한 시간대 진행"을 누르면 인물들이 스스로 움직입니다. 인물을 누르면 속사정을 보거나 행동을 시킬 수 있어요.</p>`);
+ $('events').innerHTML=evList(wide?B.events:B.events.slice().reverse())||(busy?'':`<p class="soft" style="padding:24px 0">아직 아무 일도 없어요. "한 시간대 진행"을 누르면 인물들이 스스로 움직입니다. 인물을 누르면 속사정을 보거나 행동을 시킬 수 있어요.</p>`);
  $('tail').innerHTML=busy?'<p class="wait">인물들이 생각하는 중</p>':'';fresh.clear();if(wide&&near)box.scrollTop=box.scrollHeight;const now=rid&&$(rid);if(now)main.scrollTop+=now.getBoundingClientRect().top-rtop}
 matchMedia('(max-width:820px)').addEventListener('change',()=>{if(M&&B)drawStage()});
 function drawAsks(){$('asks').innerHTML=B.asks.length?`<form class="ask" id="askf"><h3>진행하려면 설정이 필요해요</h3>${B.asks.map((a,i)=>`<div class="q"><label for="a${i}">${esc(a.q)}</label>${a.yn?`<div class="row">${(a.with?['아는 사이','모르는 사이']:['있음','없음']).map(t=>`<button type="button" data-a="yn" data-v="${i}" data-t="${t}" aria-pressed="${answers[i]===t}">${t}</button>`).join('')}</div>`:''}<input id="a${i}" data-ans="${i}" value="${esc(answers[i]||'')}" placeholder="${a.with?'또는 어떤 사이인지 적기':a.yn?'또는 직접 설명':'직접 설명'}" autocomplete="off"></div>`).join('')}<button class="go">답하고 계속</button></form>`:''}
@@ -943,6 +959,10 @@ const A={
  unplan(v){if(busy)return;const x=B.st.later[+v];if(!x?.plan)return;B.st.later.splice(+v,1);saveB();drawStage();A.plans()},
  hids(){dlg(`<div class="g"><h2>숨긴 장소</h2>${hidden().length?`<dl>${hidden().map(p=>`<dd class="fact"><span>${esc(pname(p))}</span><button data-a="unhide" data-v="${esc(p)}">보이기</button></dd>`).join('')}</dl>`:'<p class="soft">숨긴 장소가 없어요.</p>'}<div class="row">${shut}</div></div>`)},
  unhide(v){if(busy)return note('AI가 진행하는 중이에요. 끝난 뒤 다시 눌러주세요.');const f=placeF(v);if(f)delete f.hide;saveM();drawStage();hidden().length?A.hids():A.close()},
+ fold(v,t){const f=foldAt(+v);if(!f)return;const key=foldKey(f),hd=()=>document.querySelector(`.fold[data-v="${f.a}"]`),sc=innerWidth>820?$('feed'):document.querySelector('main'),y=t==='end'?null:hd().getBoundingClientRect().top;openF.has(key)?openF.delete(key):openF.add(key);drawStage();const h=hd();if(!h)return;
+  sc.scrollTop+=y===null?h.getBoundingClientRect().top-sc.getBoundingClientRect().top-(innerWidth>820?$('bar').offsetHeight:0)-8:h.getBoundingClientRect().top-y;h.focus({preventScroll:true})},
+ foname(v){const n=document.querySelector(`[data-fo="${+v}"]`).value.trim(),f=arr(B.folds).find(x=>x.a===+v);if(!f)return;if(!n)return void($('fom').textContent='이름을 적어주세요.');f.name=n;saveB();drawStage();$('fom').textContent=`"${n}"으로 저장했어요.`},
+ focut(v){const f=arr(B.folds).find(x=>x.a===+v);if(!f)return;B.folds=B.folds.filter(x=>x!==f);openF.delete(foldKey(f));saveB();drawStage();brDlg('',`"${f.name}" 묶음을 풀었어요. 사건은 그대로 있어요.`)},
  brs(){if(!busy)brDlg()},
  brname(v){const i=document.querySelector(`[data-br="${v}"]`),n=i.value.trim(),b=M.branches.find(x=>x.id===v);if(!n)return void($('brm').textContent='이름을 적어주세요.');if(M.branches.some(x=>x.id!==v&&x.name===n))return void($('brm').textContent='같은 이름의 분기가 있어요.');b.name=n;if(B.id===v)B.name=n;saveB();drawStage();$('brm').textContent=`"${n}"으로 저장했어요.`},
  async brdel(v){const m=$('brm'),b=M.branches.find(x=>x.id===v),show=m.dataset.from==='back'?t=>A.back(t):brDlg;if(busy)return void(m.textContent='AI가 진행하는 중이에요. 끝난 뒤 삭제해 주세요.');if(!b||M.branches.length<2)return;if(store?.local)return void(m.textContent='이 브라우저에 저장하는 동안에는 백업이 없어서 삭제할 수 없어요.');if(m.dataset.sure!==v){m.dataset.sure=v;m.textContent=`"${b.name}" 분기를 삭제할까요? 삭제를 한 번 더 누르면 지워져요. 지우기 직전 상태는 백업에 남아요.`;return}
@@ -992,6 +1012,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   const w=$('tellwhen').value,q={k:'tell',who:id,to,far,t,kind:k,of:[$('tellk').value],real:$('tellr').value.trim()};A.close();order(q,w)}
  if(f.id==='wnf'){const n=$('wnn').value.trim();if(!n)return;wMsg('만드는 중이에요.');newWork(()=>{blank();M.title=n;tab='world'}).then(()=>{A.close();$('sayt').focus()}).catch(wErr)}
  if(f.id==='wrf'){const p=f.dataset.v.slice(1),n=$('wrn').value.trim();if(!n)return;if(p===pre&&M){M.title=n;saveM();draw();syncIdx().catch(()=>{});A.close()}else setIdx(w=>{const x=w.list.find(x=>x.p===p);if(x){x.title=n;x.ren=true}}).then(()=>worksDlg('이름을 바꿨어요.')).catch(wErr)}
+ if(f.id==='foldf'){const a=+$('foa').value,b=+$('fob').value,n=$('fon').value.trim()||freeFold();if(a>b)return void($('fom').textContent='마지막 날이 첫날보다 앞이에요. 다시 골라주세요.');if(folds().some(x=>x.a<=b&&a<=x.b))return void($('fom').textContent='이미 묶은 날이 사이에 있어요. 그 묶음을 먼저 풀거나 날을 다시 골라주세요.');B.folds=[...folds(),{a,b,name:n}];saveB();drawStage();brDlg('',`${foldDays({a,b})}를 "${n}"으로 묶었어요.`)}
  if(f.id==='brf'){const n=$('brn').value.trim()||freeName();if(busy)return;if(M.branches.some(b=>b.name===n))return void($('brm').textContent='같은 이름의 분기가 있어요. 다른 이름으로 적어주세요.');A.close();rewind(f.dataset.v,n)}
  if(f.id==='subf'){const o=f.dataset.v,n=$('subn').value.trim(),t=$('subt').value.trim();if(!n)return;if(places().includes(n)){$('subm').textContent=`"${n}"은 이미 있는 장소 이름이에요. 다른 이름으로 적어주세요.`;return}if(!okOuter(o,n))return;
   M.world.facts.push({id:nid('w'),k:'place',name:n,t:t||`${o} 안에 있는 곳`,known:true,in:o});saveM();draw();$('subn').value=$('subt').value='';$('subm').textContent=`${n} 추가했어요. 더 추가하거나 닫아주세요.`;$('subn').focus()}
