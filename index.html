@@ -78,8 +78,9 @@ main{flex:1;min-height:0;overflow:auto}
 .ask .q{display:grid;gap:6px}.ask .row button{min-height:40px}.ask button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .wait{padding:14px 0;color:var(--soft)}.wait::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dot 1.4s steps(4) infinite}@keyframes dot{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 /* 학습 */
-#teach{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100%}#who{grid-row:1}#when{grid-row:2}#talk,#know{grid-row:3}
-#who{grid-column:1/-1;display:flex;gap:8px;overflow-x:auto;padding:12px 18px;border-bottom:2px solid var(--line)}
+#teach{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100%}#whor{grid-row:1}#when{grid-row:2}#talk,#know{grid-row:3}
+#whor{grid-column:1/-1;display:flex;align-items:center;border-bottom:2px solid var(--line)}#who{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:12px 18px}
+#tog{flex:none;display:flex;gap:6px;padding:6px 18px 6px 10px}#tog:empty{display:none}#tog button{min-height:40px;padding:4px 12px;font-size:14px}#teach.nw #when,#teach.ns #steps{display:none}#teach.w #tog{margin-left:auto}
 #who button{flex:none;display:flex;gap:8px;align-items:center;padding:4px 14px 4px 6px}#who svg{width:34px}#who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #when{grid-column:1/-1;padding:10px 18px;border-bottom:2px solid var(--line);display:grid;gap:6px}#when[hidden],#talk[hidden],#know[hidden]{display:none}#when button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#when button.fut:not([aria-pressed=true]){border-style:dashed}#when .kidsW{border-left:3px solid var(--line);padding-left:12px;display:grid;gap:6px}#when .row.kidsW{display:flex}#when button{min-height:40px;padding:4px 14px}#when button.has{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}#teach{grid-template-rows:auto auto minmax(0,1fr)}#talk,#know{grid-row:3}#know .hist{margin:4px 0 0;padding-left:18px;font-size:14px}
 .ga{display:flex;flex-wrap:wrap;gap:10px}.ga label{flex:1 1 130px}.ga input{width:100%}#ga+p:empty,#ga+div+p:empty{display:none}
@@ -109,15 +110,13 @@ dialog:has(.rmap){width:min(860px,calc(100vw - 24px))}.rmap{position:relative;wi
 dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
 #dcmp{width:min(1100px,calc(100vw - 24px))}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .chain>div{padding:8px 0 8px 14px;border-left:3px solid var(--hot)}
-@media(max-width:820px){#stage,#teach{display:block;height:auto}#left,#talk{border-right:0}#talk{border-bottom:2px solid var(--line)}#log{max-height:52vh}#feed .bar{position:static}}
+@media(max-width:820px){#stage,#teach{display:block;height:auto}#left,#talk{border-right:0}#talk{border-bottom:2px solid var(--line)}#log{max-height:52vh}#feed .bar{position:static}#whor{flex-wrap:wrap}#who{flex-basis:100%}#tog{padding:0 18px 10px}#teach.w #tog{margin:0;padding-top:10px}}
 @media(max-width:560px){#places{grid-template-columns:1fr 1fr;padding-inline:12px;gap:8px}.two{grid-template-columns:1fr}#save{margin-left:0}}
-/* 컴퓨터의 낮은 창: 시점 줄은 인물 줄 끝의 버튼으로 여닫고, 나머지 줄도 줄여 대화 자리를 남긴다 */
-#who #whenT,#teach.w #who{display:none}
+/* 컴퓨터의 낮은 창: 시점 줄은 처음에 숨겨 두고(barsUI), 나머지 줄도 줄여 대화 자리를 남긴다 */
+#teach.w #who{display:none}
 @media(min-width:821px) and (max-height:900px){
 header{padding-block:2px}
 #teach #who{padding-block:6px}#who button{min-height:40px;padding-block:2px}#who svg{width:28px}
-#who #whenT{display:flex;position:sticky;right:0;margin-left:auto;padding-left:14px;box-shadow:0 0 0 6px var(--bg),14px 0 0 6px var(--bg)}#whenT::after{content:"▼";font-size:12px}#whenT[aria-expanded=true]::after{content:"▲"}
-#teach:not(.wo) #when{display:none}#teach.w #who{display:flex}
 #steps{flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:thin;padding-block:6px}#steps button{flex:none;min-height:36px;padding:2px 8px;font-size:14px}#who{scrollbar-width:thin}
 #log{padding-block:12px}#say{padding-block:8px;gap:6px}
 #sayt{min-height:44px;height:44px;max-height:30vh}@supports(field-sizing:content){#sayt{field-sizing:content;height:auto}}
@@ -149,7 +148,7 @@ header{padding-block:2px}
     <div id="feed"><div class="bar row" id="bar"></div><div id="asks"></div><div id="events"></div><div id="tail"></div></div>
   </section>
   <section id="teach" hidden>
-    <div id="who"></div>
+    <div id="whor"><div id="who"></div><div id="tog"></div></div>
     <div id="when"></div>
     <div id="talk"><div id="steps" role="group" aria-label="묻는 주제"></div><div id="log" aria-live="polite"></div>
       <form id="say"><label for="sayt" id="sayl">알려주기</label><textarea id="sayt" rows="3"></textarea>
@@ -1236,8 +1235,13 @@ function whenHTML(o){if(isW(o))return whenW(o);const fu=o.fu,now=whenV==='now',c
  <div id="rels">${relHTML(o)}</div><div id="pers">${persHTML(o)}</div><h3>${esc(o.name)} 설정</h3>${factsHTML(o,CK,tag)}${lost.length?`<details><summary>이때는 없는 기본 설정 ${lost.length}개</summary><ul class="hist">${lost.map(f=>`<li>${esc(f.t)}</li>`).join('')}</ul></details>`:''}
  <h3>이때까지 새로 알게 된 것</h3><dl>${kn.map(k=>`<dd class="fact"><span>${esc(k.text)}<br><span class="soft">${esc(k.at)}, ${esc(k.how)}${k.from?' ('+esc(nm(k.from))+')':''}</span></span><span class="tag no">${esc(k.state)}</span></dd>`).join('')||'<dd class="soft">없어요.</dd>'}</dl>`}
 const factsHTML=(o,K,tag=()=>'')=>`<dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(K===WK?pname(x.name):x.name)}</b> `:''}${x.hide?'<span class="tag">무대에서 숨김</span> ':''}${esc(x.t)}${x.known===false?`<span class="tag no">${K===WK?'비공개':'본인은 모름'}</span>`:''}${tag(x)}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`;
+/* 시기 줄과 주제 줄은 버튼으로 숨기고 보인다. 고른 적이 없으면 낮은 창에서만 시기 줄을 숨긴다 */
+const lowW=matchMedia('(min-width:821px) and (max-height:900px)'),barS=(()=>{try{return JSON.parse(localStorage.getItem('ui:bars'))||{}}catch(e){return{}}})(),barOn=k=>barS[k]??(k==='steps'||!lowW.matches);
+function barsUI(o){const T=$('teach'),W=tab==='world';T.classList.toggle('nw',!barOn('when'));T.classList.toggle('ns',!barOn('steps'));const b=(k,id,n,t)=>{const v=barOn(k);return`<button data-a="bars" data-v="${k}" aria-controls="${id}" aria-expanded="${v}" title="${n} 줄 ${v?'숨기기':'보이기'}">${esc(t)} <span aria-hidden="true">${v?'▲':'▼'}</span></button>`};
+ $('tog').innerHTML=o?b('when','when','시기','언제: '+(whenV==='base'?'기본':whenV==='now'?'지금':viewName()))+(W?'':b('steps','steps','주제','주제'+(stepOf(o)?': '+stepOf(o)[1]:''))):''}
+lowW.addEventListener('change',()=>{if(M&&B&&tab!=='stage')barsUI(cur())});
 function drawTeach(){const W=tab==='world';if(!W&&(!char(sel)||gone(sel)))sel=live()[0]?.id||null;if(W||char(sel))whenBar(W?M.world:char(sel));const o=cur();
- $('teach').classList.toggle('w',W);$('who').innerHTML=(W?[]:live()).map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+(W?'':'<button data-a="newc" style="padding-left:14px">새 인물</button>')+(o?`<button id="whenT" data-a="whent" aria-controls="when" aria-expanded="${$('teach').classList.contains('wo')}">언제: ${esc(whenV==='base'?'기본':whenV==='now'?'지금':viewName())}</button>`:'');
+ $('teach').classList.toggle('w',W);$('who').innerHTML=(W?[]:live()).map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+(W?'':'<button data-a="newc" style="padding-left:14px">새 인물</button>');barsUI(o);
  $('talk').hidden=$('know').hidden=!o;$('when').hidden=!o;if(!o)return;if(!W&&!o.vt){addVoice(o);setTimeout(autoScan)}if(shown!==okey(o)){$('sayt').value=o.draft||'';shown=okey(o)}
  $('sayl').textContent=W?(o.vt?(whenV==='now'?'지금':viewName())+'의 ':'')+'세계관 알려주기':`${o.vt?(whenV==='now'?'지금':viewName())+'의 ':''}${o.name}에 대해 알려주기`;$('send').disabled=$('skip').disabled=!!teaching;
  $('steps').hidden=W;if(!W){const s=stepOf(o);$('steps').innerHTML=STEP.map(x=>`<button type="button" data-a="step" data-v="${x[0]}" ${x===s?'aria-current="step"':''} ${teaching?'disabled':''}>${x[1]}${x!==s&&doneOf(o).includes(x[0])?' ✓<span style="position:absolute;clip-path:inset(50%)"> 배움</span>':''}</button>`).join('')}
@@ -1311,7 +1315,7 @@ const A={
   M.branches=M.branches.filter(x=>x.id!==v);saveB();draw();show(`"${b.name}" 분기를 삭제했어요.`)},cmp(){const o=M.branches.filter(b=>b.id!==B.id);saveB();cmp(o[o.length-1].id,B.id)},
  futadd(){futDlg()},futed(v){const f=futOf('x'+v);if(f)futDlg(f)},
  futdel(v){const f=futOf('x'+v),b=document.querySelector('#dlg [data-a=futdel]');if(!f)return;if(b&&!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 삭제';$('ftm').textContent=`"${f.name}"에서 정한 모든 인물과 세계관의 모습과 대화가 지워져요. 되돌릴 수 없어요.`;return}if(teaching?.fu===f)return void($('ftm').textContent='AI가 정리하는 중이에요. 끝난 뒤에 지워주세요.');B.fut=B.fut.filter(x=>x!==f);VO=null;pv++;whenV='base';saveB();A.close();draw()},
- whent(){$('whenT').setAttribute('aria-expanded',$('teach').classList.toggle('wo'))},
+ bars(k){barS[k]=!barOn(k);try{localStorage.setItem('ui:bars',JSON.stringify(barS))}catch(e){}barsUI(cur());$('tog').querySelector(`[data-v=${k}]`).focus();const sc=$('steps'),si=sc.querySelector('[aria-current]');if(si&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=si.offsetLeft-sc.offsetLeft-60},
  view(v){if(v==='base'||v==='now'||v[0]==='x')whenO.f=whenO.d=null;whenV=v;draw();$('know').scrollTop=0},
  whenf(v){if(whenO.f===+v){whenO.f=whenO.d=null;return draw()}whenO.f=+v;whenO.d=null;A.view('f'+v)},
  pfold(v){openP.has(v)?openP.delete(v):openP.add(v);drawStage();[...document.querySelectorAll('.pf')].find(b=>b.dataset.v===v)?.focus()},whend(v){const d=+v;if(whenO.d===d){whenO.d=null;return draw()}whenO.d=d;whenO.f=foldAt(d)?.a??null;const x=slotsOf().filter(x=>x.d===d).pop();if(x)A.view(String(x.o))},pick(v){sel=v;draw()},more(v){A.close();whenV='base';tab='char';sel=v;draw();$('sayt').focus()},
