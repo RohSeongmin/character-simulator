@@ -78,14 +78,13 @@ main{flex:1;min-height:0;overflow:auto}
 .ask .q{display:grid;gap:6px}.ask .row button{min-height:40px}.ask button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .wait{padding:14px 0;color:var(--soft)}.wait::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dot 1.4s steps(4) infinite}@keyframes dot{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 /* 학습 */
-#teach{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100%}#whor{grid-row:1}#when{grid-row:2}#talk,#know{grid-row:3}
-#whor{grid-column:1/-1;display:flex;align-items:center;border-bottom:2px solid var(--line)}#who{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:12px 18px}
-#tog{flex:none;display:flex;gap:6px;padding:6px 18px 6px 10px}#tog:empty{display:none}#tog button{min-height:40px;padding:4px 12px;font-size:14px}#teach.nw #when,#teach.ns #steps{display:none}#teach.w #tog{margin-left:auto}
-#who button{flex:none;display:flex;gap:8px;align-items:center;padding:4px 14px 4px 6px}#who svg{width:34px}#who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#when{grid-column:1/-1;padding:10px 18px;border-bottom:2px solid var(--line);display:grid;gap:6px}#when[hidden],#talk[hidden],#know[hidden]{display:none}#when button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#when button.fut:not([aria-pressed=true]){border-style:dashed}#when .kidsW{border-left:3px solid var(--line);padding-left:12px;display:grid;gap:6px}#when .row.kidsW{display:flex}#when button{min-height:40px;padding:4px 14px}#when button.has{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}#teach{grid-template-rows:auto auto minmax(0,1fr)}#talk,#know{grid-row:3}#know .hist{margin:4px 0 0;padding-left:18px;font-size:14px}
+#teach{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100%}#who{grid-row:1}#whenR{grid-row:2;grid-column:1/-1}#talk,#know{grid-row:3}
+#who{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:7px 18px;border-bottom:2px solid var(--line)}
+#who button{flex:none;display:flex;gap:5px;align-items:center;min-height:36px;padding:1px 10px 1px 4px;font-size:14px}#who svg{width:24px}#who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#when{padding:6px 0 6px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#talk[hidden],#know[hidden]{display:none}#when button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#when button.fut:not([aria-pressed=true]){border-style:dashed}#when .kidsW{border-left:3px solid var(--line);padding-left:12px;display:grid;gap:6px}#when .row.kidsW{display:flex}#when .row{gap:5px}#when button:not(.txt){min-height:34px;padding:2px 10px;font-size:14px}#when>.kidsW{flex:1 0 100%;order:2}#when>p{flex:1 1 260px;order:1;margin:0;font-size:12.5px;line-height:1.35}#when>p .txt{min-height:0;font-size:inherit}#when button.has{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}#teach{grid-template-rows:auto auto minmax(0,1fr)}#talk,#know{grid-row:3}#know .hist{margin:4px 0 0;padding-left:18px;font-size:14px}
 .ga{display:flex;flex-wrap:wrap;gap:10px}.ga label{flex:1 1 130px}.ga input{width:100%}#ga+p:empty,#ga+div+p:empty{display:none}
 #talk{display:flex;flex-direction:column;min-height:0;border-right:2px solid var(--line)}
-#steps{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px;border-bottom:2px solid var(--line)}#steps[hidden]{display:none}#steps button{padding:4px 12px;min-height:40px}#steps button[aria-current]{background:var(--ink);color:var(--bg)}
+#steps{position:relative;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;padding:6px 0 6px 18px}#steps button{flex:none;min-height:34px;padding:2px 8px;font-size:14px}#steps button[aria-current]{background:var(--ink);color:var(--bg)}
 #log{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
 #log p{max-width:86%;padding:10px 14px;border-radius:14px;white-space:pre-wrap}
 #log .ai{border:2px solid var(--line);border-bottom-left-radius:2px;align-self:start}#log .me{background:var(--ink);color:var(--bg);border-bottom-right-radius:2px;align-self:end}
@@ -110,20 +109,21 @@ dialog:has(.rmap){width:min(860px,calc(100vw - 24px))}.rmap{position:relative;wi
 dialog::backdrop{background:#0009}dialog form,dialog .g{display:grid;gap:14px}
 #dcmp{width:min(1100px,calc(100vw - 24px))}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .chain>div{padding:8px 0 8px 14px;border-left:3px solid var(--hot)}
-@media(max-width:820px){#stage,#teach{display:block;height:auto}#left,#talk{border-right:0}#talk{border-bottom:2px solid var(--line)}#log{max-height:52vh}#feed .bar{position:static}#whor{flex-wrap:wrap}#who{flex-basis:100%}#tog{padding:0 18px 10px}#teach.w #tog{margin:0;padding-top:10px}}
+@media(max-width:820px){#stage,#teach{display:block;height:auto}#left,#talk{border-right:0}#talk{border-bottom:2px solid var(--line)}#log{max-height:52vh}#feed .bar{position:static}#who button,#when button:not(.txt),#steps button{min-height:40px}#when>.row{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}#when>.row button{flex:none}}
 @media(max-width:560px){#places{grid-template-columns:1fr 1fr;padding-inline:12px;gap:8px}.two{grid-template-columns:1fr}#save{margin-left:0}}
 /* 컴퓨터의 낮은 창: 시점 줄은 처음에 숨겨 두고(barsUI), 나머지 줄도 줄여 대화 자리를 남긴다 */
 #teach.w #who{display:none}
 @media(min-width:821px) and (max-height:900px){
 header{padding-block:2px}
-#teach #who{padding-block:6px}#who button{min-height:40px;padding-block:2px}#who svg{width:28px}
-#steps{flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:thin;padding-block:6px}#steps button{flex:none;min-height:36px;padding:2px 8px;font-size:14px}#who{scrollbar-width:thin}
 #log{padding-block:12px}#say{padding-block:8px;gap:6px}
 #sayt{min-height:44px;height:44px;max-height:30vh}@supports(field-sizing:content){#sayt{field-sizing:content;height:auto}}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 /* 고른 칸도 밝게 두어야 검은 외곽선이 묻히지 않는다 */
-#who button[aria-pressed=true],.opts button[aria-pressed=true]{background:#fff;color:#1a1720;border-color:var(--hot);box-shadow:0 0 0 2px var(--hot);font-weight:700}#who{padding-block:14px}
+#who button[aria-pressed=true],.opts button[aria-pressed=true]{background:#fff;color:#1a1720;border-color:var(--hot);box-shadow:0 0 0 2px var(--hot);font-weight:700}
+/* 접히는 줄: 끝의 작은 화살표로 접고, 접으면 고른 것만 적힌 얇은 줄이 남는다 */
+.br{display:flex;border-bottom:2px solid var(--line)}.br[hidden]{display:none}.br>div{flex:1;min-width:0}.br .hd{all:unset;box-sizing:border-box;flex:none;width:36px;text-align:center;font-size:11px;line-height:1.3;color:var(--soft);cursor:pointer}.br .hd:hover{color:var(--ink)}.br .hd:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+.br.off{border-bottom-width:1px}#teach .br.off>div{display:none}.br.off .hd{width:100%;text-align:left;padding:2px 18px;min-height:22px;font-size:12.5px;display:flex;align-items:center;gap:5px}@media(max-width:820px){.br.off .hd{min-height:30px}}
 </style>
 </head>
 <body data-slot="0">
@@ -148,9 +148,9 @@ header{padding-block:2px}
     <div id="feed"><div class="bar row" id="bar"></div><div id="asks"></div><div id="events"></div><div id="tail"></div></div>
   </section>
   <section id="teach" hidden>
-    <div id="whor"><div id="who"></div><div id="tog"></div></div>
-    <div id="when"></div>
-    <div id="talk"><div id="steps" role="group" aria-label="묻는 주제"></div><div id="log" aria-live="polite"></div>
+    <div id="who"></div>
+    <div id="whenR" class="br"><div id="when"></div><button class="hd" data-a="bars" data-v="when" aria-controls="when"></button></div>
+    <div id="talk"><div id="stepsR" class="br"><div id="steps" role="group" aria-label="묻는 주제"></div><button class="hd" data-a="bars" data-v="steps" aria-controls="steps"></button></div><div id="log" aria-live="polite"></div>
       <form id="say"><label for="sayt" id="sayl">알려주기</label><textarea id="sayt" rows="3"></textarea>
       <div class="row"><button class="go" id="send" title="엔터로 보내고, Shift+엔터로 줄을 바꿔요">가르치기</button><button type="button" id="skip" data-a="skip">모르겠어요, 다음 질문</button></div></form></div>
     <div id="know"></div>
@@ -1237,14 +1237,13 @@ function whenHTML(o){if(isW(o))return whenW(o);const fu=o.fu,now=whenV==='now',c
 const factsHTML=(o,K,tag=()=>'')=>`<dl>${Object.keys(K).map(k=>{const f=o.facts.filter(x=>x.k===k);return f.length?`<dt>${K[k]}</dt>`+f.map(x=>`<dd class="fact"><span>${x.name?`<b>${esc(K===WK?pname(x.name):x.name)}</b> `:''}${x.hide?'<span class="tag">무대에서 숨김</span> ':''}${esc(x.t)}${x.known===false?`<span class="tag no">${K===WK?'비공개':'본인은 모름'}</span>`:''}${tag(x)}</span><button class="txt" data-a="edit" data-v="${x.id}">고치기</button></dd>`).join(''):''}).join('')||'<p class="soft">아직 배운 것이 없어요.</p>'}</dl>`;
 /* 시기 줄과 주제 줄은 버튼으로 숨기고 보인다. 고른 적이 없으면 낮은 창에서만 시기 줄을 숨긴다 */
 const lowW=matchMedia('(min-width:821px) and (max-height:900px)'),barS=(()=>{try{return JSON.parse(localStorage.getItem('ui:bars'))||{}}catch(e){return{}}})(),barOn=k=>barS[k]??(k==='steps'||!lowW.matches);
-function barsUI(o){const T=$('teach'),W=tab==='world';T.classList.toggle('nw',!barOn('when'));T.classList.toggle('ns',!barOn('steps'));const b=(k,id,n,t)=>{const v=barOn(k);return`<button data-a="bars" data-v="${k}" aria-controls="${id}" aria-expanded="${v}" title="${n} 줄 ${v?'숨기기':'보이기'}">${esc(t)} <span aria-hidden="true">${v?'▲':'▼'}</span></button>`};
- $('tog').innerHTML=o?b('when','when','시기','언제: '+(whenV==='base'?'기본':whenV==='now'?'지금':viewName()))+(W?'':b('steps','steps','주제','주제'+(stepOf(o)?': '+stepOf(o)[1]:''))):''}
+function barsUI(o){for(const[k,n,t]of[['when','시기',whenV==='base'?'기본':whenV==='now'?'지금':viewName()],['steps','주제',tab==='world'||!o?'':stepOf(o)?.[1]||'']]){const v=barOn(k),b=$(k+'R').querySelector('.hd');$(k+'R').classList.toggle('off',!v);b.setAttribute('aria-expanded',v);b.title=`${n} 줄 ${v?'접기':'펼치기'}`;b.setAttribute('aria-label',v?`${n} 줄 접기`:`${n}: ${t}, 펼치기`);b.innerHTML=v?'▲':`${n}: ${esc(t)} <span>▼</span>`}}
 lowW.addEventListener('change',()=>{if(M&&B&&tab!=='stage')barsUI(cur())});
 function drawTeach(){const W=tab==='world';if(!W&&(!char(sel)||gone(sel)))sel=live()[0]?.id||null;if(W||char(sel))whenBar(W?M.world:char(sel));const o=cur();
  $('teach').classList.toggle('w',W);$('who').innerHTML=(W?[]:live()).map(c=>`<button data-a="pick" data-v="${c.id}" aria-pressed="${c.id===sel}">${face(c)}<span>${esc(c.name)}${on(c.id)?'':ready(c)?' (추가 가능)':' (학습 중)'}</span></button>`).join('')+(W?'':'<button data-a="newc" style="padding-left:14px">새 인물</button>');barsUI(o);
- $('talk').hidden=$('know').hidden=!o;$('when').hidden=!o;if(!o)return;if(!W&&!o.vt){addVoice(o);setTimeout(autoScan)}if(shown!==okey(o)){$('sayt').value=o.draft||'';shown=okey(o)}
+ $('talk').hidden=$('know').hidden=!o;$('whenR').hidden=!o;if(!o)return;if(!W&&!o.vt){addVoice(o);setTimeout(autoScan)}if(shown!==okey(o)){$('sayt').value=o.draft||'';shown=okey(o)}
  $('sayl').textContent=W?(o.vt?(whenV==='now'?'지금':viewName())+'의 ':'')+'세계관 알려주기':`${o.vt?(whenV==='now'?'지금':viewName())+'의 ':''}${o.name}에 대해 알려주기`;$('send').disabled=$('skip').disabled=!!teaching;
- $('steps').hidden=W;if(!W){const s=stepOf(o);$('steps').innerHTML=STEP.map(x=>`<button type="button" data-a="step" data-v="${x[0]}" ${x===s?'aria-current="step"':''} ${teaching?'disabled':''}>${x[1]}${x!==s&&doneOf(o).includes(x[0])?' ✓<span style="position:absolute;clip-path:inset(50%)"> 배움</span>':''}</button>`).join('')}
+ $('stepsR').hidden=W;if(!W){const s=stepOf(o);$('steps').innerHTML=STEP.map(x=>`<button type="button" data-a="step" data-v="${x[0]}" ${x===s?'aria-current="step"':''} ${teaching?'disabled':''}>${x[1]}${x!==s&&doneOf(o).includes(x[0])?' ✓<span style="position:absolute;clip-path:inset(50%)"> 배움</span>':''}</button>`).join('')}
  $('log').innerHTML=o.chat.map((m,i)=>`${o.vt&&m.w&&m.w!==o.chat[i-1]?.w?`<div class="soft" style="text-align:center">${esc(m.w)}</div>`:''}<p class="${m.r}">${esc(m.t)}</p>${m.q?`<p class="ai q">${esc(m.q)}</p>`:''}${m.clash&&!m.clash.done?`<div class="ask" style="margin:0"><p>${esc(m.clash.text)}</p><div class="row"><button data-a="clash" data-v="${i}" data-t="keep">그대로 두기</button><button data-a="clash" data-v="${i}" data-t="ex">예외로 설명하기</button><button data-a="clash" data-v="${i}" data-t="re">그 지점부터 다시</button></div></div>`:''}`).join('')+(teaching&&teaching.id===o.id&&!teaching.vt===!o.vt?'<div class="wait">정리하는 중</div>':'');$('log').scrollTop=1e9;
  const sc=$('steps'),si=sc.querySelector('[aria-current]');if(si&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=si.offsetLeft-sc.offsetLeft-60;
  if(o.vt){$('know').innerHTML=whenHTML(o);return}
@@ -1315,7 +1314,7 @@ const A={
   M.branches=M.branches.filter(x=>x.id!==v);saveB();draw();show(`"${b.name}" 분기를 삭제했어요.`)},cmp(){const o=M.branches.filter(b=>b.id!==B.id);saveB();cmp(o[o.length-1].id,B.id)},
  futadd(){futDlg()},futed(v){const f=futOf('x'+v);if(f)futDlg(f)},
  futdel(v){const f=futOf('x'+v),b=document.querySelector('#dlg [data-a=futdel]');if(!f)return;if(b&&!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 삭제';$('ftm').textContent=`"${f.name}"에서 정한 모든 인물과 세계관의 모습과 대화가 지워져요. 되돌릴 수 없어요.`;return}if(teaching?.fu===f)return void($('ftm').textContent='AI가 정리하는 중이에요. 끝난 뒤에 지워주세요.');B.fut=B.fut.filter(x=>x!==f);VO=null;pv++;whenV='base';saveB();A.close();draw()},
- bars(k){barS[k]=!barOn(k);try{localStorage.setItem('ui:bars',JSON.stringify(barS))}catch(e){}barsUI(cur());$('tog').querySelector(`[data-v=${k}]`).focus();const sc=$('steps'),si=sc.querySelector('[aria-current]');if(si&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=si.offsetLeft-sc.offsetLeft-60},
+ bars(k){barS[k]=!barOn(k);try{localStorage.setItem('ui:bars',JSON.stringify(barS))}catch(e){}barsUI(cur());const sc=$('steps'),si=sc.querySelector('[aria-current]');if(si&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=si.offsetLeft-sc.offsetLeft-60},
  view(v){if(v==='base'||v==='now'||v[0]==='x')whenO.f=whenO.d=null;whenV=v;draw();$('know').scrollTop=0},
  whenf(v){if(whenO.f===+v){whenO.f=whenO.d=null;return draw()}whenO.f=+v;whenO.d=null;A.view('f'+v)},
  pfold(v){openP.has(v)?openP.delete(v):openP.add(v);drawStage();[...document.querySelectorAll('.pf')].find(b=>b.dataset.v===v)?.focus()},whend(v){const d=+v;if(whenO.d===d){whenO.d=null;return draw()}whenO.d=d;whenO.f=foldAt(d)?.a??null;const x=slotsOf().filter(x=>x.d===d).pop();if(x)A.view(String(x.o))},pick(v){sel=v;draw()},more(v){A.close();whenV='base';tab='char';sel=v;draw();$('sayt').focus()},
