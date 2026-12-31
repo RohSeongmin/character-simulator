@@ -22,7 +22,7 @@ button{min-height:44px;padding:6px 16px;border:2px solid var(--line);background:
 button:hover:not(:disabled){background:light-dark(#f1eef5,#2f2c3a)}
 button.go{background:var(--hot);border-color:var(--hot);color:var(--hotink)}button.go:hover:not(:disabled){background:var(--hot);filter:brightness(1.08)}
 button.txt{border:0;background:none;padding:4px 8px;min-height:36px;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.45;cursor:default}button[aria-disabled=true]{opacity:.55}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 input:not([type=checkbox]),textarea,select{width:100%;min-height:44px;padding:9px 12px;border:2px solid var(--line);border-radius:6px;background:var(--panel)}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot)}
@@ -1302,15 +1302,27 @@ async function shotSave(i){const z=shotS,b=z?.pics[i],m=t=>{if(shotS===z&&$('sho
  try{const d=await window.claude.use('downloads');if(!d)throw{code:'unavailable'};await d.save({filename:z.name+(z.pics.length>1?` ${+i+1}`:'')+'.png',data:b});m('저장했어요.')}
  catch(e){m(e?.code==='declined'?'저장을 취소했어요.':e?.code==='rate_limited'?'잠시 뒤 다시 눌러주세요.':'여기서는 바로 저장할 수 없어요. 아래 그림을 길게 누르거나 오른쪽 클릭해서 저장해보세요.')}}
 const openP=new Set();
+/* 진행할 수 없는 이유들. 비어 있으면 진행할 수 있다. s는 무대에 늘 보이는 짧은 말, t·d·b는 진행을 눌렀을 때 창에 나오는 제목·설명·단추 */
+function whyNot(){const l=[],wl=lacks(M.world),cs=live(),st=B.st.cast.filter(c=>char(c.id)),go=(v,t)=>`<button data-a="whygo" data-v="${v}">${t}</button>`;
+ if(B.asks.length)l.push({s:'먼저 답해야 할 질문이 있어요.',t:'먼저 답해야 할 질문이 있어요',d:`<p>진행에 필요한 설정 ${B.asks.length}개를 묻고 있어요. 사건 기록 위쪽의 질문에 답하면 이어서 진행돼요.</p>`,b:go('asks','질문 보러 가기')});
+ if(wl.length)l.push({s:`세계관에 더 필요한 것: ${wl.join(', ')}.`,t:'세계관을 더 알려주세요',d:`<p>아직 모르는 것: ${esc(wl.join(', '))}</p>`,b:go('world','세계관 알려주기')});
+ else if(!roots().length)l.push({s:'보이는 장소가 없어요.',t:'보이는 장소가 없어요',d:'<p>장소를 모두 숨겨서 인물이 움직일 곳이 없어요. 숨긴 장소를 다시 보이게 해주세요.</p>',b:go('hids','숨긴 장소 보기')});
+ if(!cs.length)l.push({s:'아직 인물이 없어요.',t:'인물이 없어요',d:'<p>인물을 한 명 이상 만들고 가르쳐 주세요.</p>',b:go('newc','인물 만들기')});
+ else if(!st.some(c=>!c.dead)){const ok=cs.filter(c=>ready(c)&&!on(c.id)),no=cs.filter(c=>!ready(c)&&!on(c.id));
+  if(ok.length)l.push({s:'무대에 올라온 인물이 없어요.',t:'무대에 인물을 올려주세요',d:`<p>${esc(ok.slice(0,5).map(c=>c.name).join(', '))}${ok.length>5?` 외 ${ok.length-5}명`:''}: 다 배워서 바로 올릴 수 있어요. 인물 탭에서 "무대에 올리기"를 눌러주세요.</p>`,b:go(ok[0].id,'인물 올리러 가기')});
+  else if(no.length)l.push({s:'인물을 더 가르쳐야 해요.',t:'인물을 더 가르쳐 주세요',d:`<ul>${no.slice(0,5).map(c=>{const k=lacks(c);return`<li><b>${esc(c.name)}</b>: ${k.length?`아직 모르는 것: ${esc(k.join(', '))}`:'조금만 더 알려주면 돼요'}</li>`}).join('')}</ul>${no.length>5?`<p class="soft">외 ${no.length-5}명</p>`:''}<p>한 명만 다 배워도 무대에 올려 진행할 수 있어요.</p>`,b:go(no[0].id,'인물 가르치기')});
+  else l.push({s:'무대에 살아 있는 인물이 없어요.',t:'무대에 살아 있는 인물이 없어요',d:'<p>새 인물을 올리거나, "되돌리기"로 앞 시점으로 돌아가 주세요.</p>',b:go('newc','새 인물 만들기')})}
+ return l}
+const whyDlg=l=>dlg(`<div class="g"><h2>아직 진행할 수 없어요</h2>${l.map(x=>`<div class="g"><h3>${x.t}</h3>${x.d}<div class="row">${x.b}</div></div>`).join('')}<div class="row">${shut}</div></div>`);
 function drawStage(){if(tab!=='stage')return;follow();const st=B.st,ps=places(),wl=lacks(M.world),alive=st.cast.filter(c=>!c.dead);document.body.dataset.slot=st.slot;
- const can=roots().length&&!busy&&!othersRun()&&!B.asks.length&&!wl.length&&alive.length;
+ const why=whyNot(),can=!busy&&!othersRun()&&!why.length,off=can?'':busy?'disabled':'aria-disabled="true"';
  const pb=(p,c)=>`<button data-a="focus" data-v="${esc(p)}" data-p="${esc(p)}" ${c} aria-pressed="${focus().includes(p)}" ${busy?'disabled':''}>${esc(short(p))}</button>`,inn=p=>deep(p).slice(1),
   tg=(p,big)=>{const o=openP.has(p),l=inn(p),s=l.filter(x=>focus().includes(x));return`<button class="pf" data-a="pfold" data-v="${esc(p)}" aria-expanded="${o}" aria-label="${esc(short(p))} 안의 장소 ${l.length}곳 ${o?'접기':'펼치기'}">${big?`${esc(p)} 안의 장소 `:''}${l.length}곳 <span aria-hidden="true">${o?'▲':'▼'}</span></button>${!o&&s.length?`<span class="soft">고른 곳: ${esc(s.map(short).join(', '))}</span>`:''}`},
   pick=p=>inner(p).length?`<div class="grp"><div class="row">${pb(p,'')}${tg(p)}</div>${openP.has(p)?`<div class="kids">${inner(p).map(pick).join('')}</div>`:''}</div>`:pb(p,'');
  $('ctl').innerHTML=`<div class="row" style="justify-content:space-between"><h2>${at(st.day,st.slot)}${st.mid?' 진행 중':''}</h2>${busy?'<button data-a="stop">멈춤</button>':''}</div>${othersRun()?'<p class="soft" role="status">다른 사람이 진행하는 중이에요. 새 사건이 여기에도 바로 나와요.</p>':''}
- <div class="row"><button class="go" data-a="play" data-v="1" ${can?'':'disabled'}>한 시간대 진행</button><button data-a="play" data-v="3" ${can?'':'disabled'}>하루 진행</button><button data-a="var" ${wl.length||!alive.length?'disabled':''}>변수 넣기</button>${!busy&&B.run?.mode==='chain'&&!B.asks.length?'<button data-a="resume">끊긴 반응 이어가기</button>':''}</div>
+ <div class="row"><button class="go" data-a="play" data-v="1" ${off}>한 시간대 진행</button><button data-a="play" data-v="3" ${off}>하루 진행</button><button data-a="var" ${wl.length||!alive.length?'disabled':''}>변수 넣기</button>${!busy&&B.run?.mode==='chain'&&!B.asks.length?'<button data-a="resume">끊긴 반응 이어가기</button>':''}</div>
  ${ps.length?`<div class="where" role="group" aria-label="진행할 장소"><b>어디서 진행할까요</b><div class="row"><button data-a="focus" data-v="" aria-pressed="${!bigP()}" ${busy?'disabled':''}>전체</button>${roots().map(p=>`<button data-a="focus" data-v="${esc(p)}" data-p="${esc(p)}" aria-pressed="${bigP()===p}" ${busy?'disabled':''}>${esc(p)}</button>`).join('')}</div>${bigP()&&inner(bigP()).length?`<div class="row">${tg(bigP(),1)}</div>${openP.has(bigP())?`<div class="kids">${inner(bigP()).map(pick).join('')}</div>`:''}`:''}${hidden().length?`<div><button class="txt" data-a="hids">숨긴 장소</button></div>`:''}${st.later.some(l=>l.plan)?`<div><button class="txt" data-a="plans">예약한 일 ${st.later.filter(l=>l.plan).length}개</button></div>`:''}${focus().length&&!alive.some(c=>inFocus(c.place))?'<p class="soft">고른 곳에 아직 아무도 없어요. 인물을 끌어서 옮길 수 있어요.</p>':''}</div>`:''}
- ${wl.length?`<p class="soft">세계관에 더 필요한 것: ${esc(wl.join(', '))}. 세계관 탭에서 알려주세요.</p>`:!alive.length?'<p class="soft">인물 탭에서 추가 가능해진 인물을 무대에 올려주세요.</p>':''}`;
+ ${!busy&&why.length?`<p class="soft">${esc(why.map(x=>x.s).join(' '))}</p>`:''}`;
  const old={};document.querySelectorAll('.tok').forEach(t=>old[t.dataset.v]=t.getBoundingClientRect());
  const foc=document.activeElement?.closest?.('.tok')?.dataset.v;
  const tok=(c,x='')=>`<button class="tok ${c.dead?'dead':''}" data-a="person" data-v="${c.id}" title="${esc(c.mood)}">${face(char(c.id))}<span>${esc(nm(c.id))}</span>${x}</button>`,toks=p=>st.cast.filter(c=>c.place===p).map(c=>tok(c)).join('');
@@ -1421,7 +1433,8 @@ const A={
  async wdel(v){const m=$('wm'),p=v.slice(1),e=W.list.find(x=>x.p===p);if(!e||m.dataset.go)return;if(m.dataset.sure!==v){m.dataset.sure=v;m.textContent=`"${p===pre&&M?M.title:e.title}"을 ${e.sh?'내 ':''}목록에서 지울까요? 삭제를 한 번 더 누르면 지워져요. ${e.sh?'다른 사람에게는 그대로 남아요. ':''}"지운 작품"에서 되살릴 수 있어요.`;return}
   m.dataset.go=1;m.textContent='지우는 중이에요.';try{if(p===pre&&M){const n=W.list.filter(x=>!x.del&&x.p!==p).sort((a,b)=>b.at-a.at)[0];if(n)await openWork(n.p);else{await leave();M=B=null;pre=null;reset();hello();draw()}}await iq;await setIdx(w=>{const x=w.list.find(x=>x.p===p);if(x)x.del=Date.now()});worksDlg('작품을 지웠어요. "지운 작품"에서 되살릴 수 있어요.')}catch(x){wErr(x)}},
  async wback(v){try{await setIdx(w=>{const x=w.list.find(x=>x.p===v.slice(1));if(x)delete x.del});worksDlg('작품을 되살렸어요.')}catch(e){wErr(e)}},
- play(v){if(busy)return;B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
+ whygo(v){A.close();if(v==='asks')return $('askf')?.scrollIntoView({block:'center'});if(v==='hids')return A.hids();if(v==='newc'){tab='char';draw();return A.newc()}if(v==='world'){tab='world';draw();return $('sayt').focus()}A.more(v)},
+ play(v){if(busy)return;const w=whyNot();if(w.length)return whyDlg(w);B.run={mode:'slot',left:+v};run()},stop,resume(){run()},var:varDlg,person,
  yn(v,t){answers[v]=t;$('a'+v).value=t;drawAsks()},
  pin(v){const e=ev(v);e.pin=!e.pin;saveB();drawStage()},
  why(v){const c=[];let e=ev(v);while(e&&!c.includes(e)){c.unshift(e);e=ev(e.cause)}dlg(`<div class="g"><h2>왜 이렇게 됐나</h2><div class="chain">${c.map(x=>`<div><b>${nameOf(x)}</b> <span class="soft">${at(x.day,x.slot)}</span><p>${esc(x.do)}</p>${x.why?`<p class="soft">이유: ${esc(x.why)}</p>`:''}</div>`).join('')}</div><div class="row">${shut}</div></div>`)},
