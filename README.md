@@ -1,16 +1,8 @@
 # 캐릭터 시뮬레이터 (프로토타입)
 
-> 이 브랜치(`main`)는 맨 처음 만든 **프로토타입**이에요. 최신 버전은 [`develop`](https://github.com/RohSeongmin/character-simulator/tree/develop) 브랜치에 있어요.
+웹툰·소설 작가가 세계관과 인물을 AI에게 가르치고, 그 인물들이 어떻게 행동하는지 시뮬레이션하는 도구다.
 
-웹툰·소설 작가가 인물 설정을 잡을 때 쓰는 AI 시뮬레이션 페이지예요. claude.ai 아티팩트로 돌아가요.
+`main`은 맨 처음 만든 프로토타입이다. 최신 버전은 [`develop`](https://github.com/RohSeongmin/character-simulator/tree/develop)에 있다.
 
-- 코드는 `index.html` 파일 하나예요. 따로 설치하거나 빌드할 것은 없어요.
-- 작품 내용(세계관, 인물, 사건)은 claude.ai 계정에 저장되고 이 저장소에는 없어요. 작품 백업은 페이지의 **백업 → 파일로 저장**으로 따로 해요.
-- 작품 내용은 이 저장소에 올리지 않아요. 작품 백업 파일(`.json`, `.txt`)은 `.gitignore`로 막아 뒀어요.
-- 여기에 올린다고 claude.ai 페이지가 바뀌지는 않아요. 페이지 반영은 따로 해요.
-
-## 브랜치
-
-- `main`: 맨 처음 만든 프로토타입. 여기에는 바로 올리지 않아요.
-- `develop`: 작업 브랜치. 지금 쓰는 최신 버전이에요.
-- 임시 브랜치: 추가하거나 고칠 때마다 `develop`에서 하나 만들고, 끝나면 `develop`에 합친 뒤 지워요. 계속 두는 브랜치는 `main`과 `develop` 둘뿐이에요.
+- 코드는 `index.html` 파일 하나다.
+- claude.ai 아티팩트에서 실행된다.
