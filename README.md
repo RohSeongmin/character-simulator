@@ -1,8 +1,9 @@
 # 캐릭터 시뮬레이터 (프로토타입)
 
-웹툰·소설 작가가 세계관과 인물을 AI에게 가르치고, 그 인물들이 어떻게 행동하는지 시뮬레이션하는 도구다.
+소설·웹툰 작가를 위한 AI 캐릭터 시뮬레이터다. 세계관과 인물을 AI에게 학습시키면 인물들이 설정에 따라 스스로 행동하고, 작가는 그 과정을 지켜보며 설정을 다듬을 수 있다.
 
-`main`은 맨 처음 만든 프로토타입이다. 최신 버전은 [`develop`](https://github.com/RohSeongmin/character-simulator/tree/develop)에 있다.
+이 브랜치는 초기 프로토타입이며, 최신 버전은 [`develop`](https://github.com/RohSeongmin/character-simulator/tree/develop) 브랜치에서 볼 수 있다.
 
-- 코드는 `index.html` 파일 하나다.
-- claude.ai 아티팩트에서 실행된다.
+## 실행 환경
+
+claude.ai 아티팩트 (`index.html`)
